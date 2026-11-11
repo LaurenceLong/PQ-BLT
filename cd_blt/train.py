@@ -303,9 +303,7 @@ def main():
                 m.decoder.attention_stages if m.depth_decoder else m.decoder_depth
             ),
             main_forwards_per_physical_group=1,
-            decoder_forwards_per_physical_group=runtime_optim[
-                "decoder_calls_per_group"
-            ],
+            decoder_forwards_per_physical_group=m.decoder.decode_stages,
             lm_head_count=1,
             length_head_count=0,
             segmentation=m.boundary_policy_kind
