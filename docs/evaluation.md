@@ -1,0 +1,57 @@
+# Evaluation
+
+## Likelihood metrics
+
+Training validation reports ordinary byte BPB, EOB BPB and native-symbol BPB
+separately, using payload bytes as the denominator. Complete generative BPB is
+their sum. It excludes segmenter CE, policy credit, call penalties and latent
+MSE. It scores the selected block partition, not the exact text likelihood
+marginalized over all boundary layouts.
+
+Latent MSE is a separate validation diagnostic: independently unit-RMS-normalized
+predicted and next-block encoded latents, mean squared difference per dimension,
+weighted by complete ordinary-block bytes. It does not measure text coherence
+directly. Main calls per payload byte measure logical compression.
+
+## Adapted CORE13
+
+`python -m cd_blt.evaluate_core` uses the official Nanochat CORE task and
+aggregation code pinned at upstream commit
+`92d63d4e8bb4df75c3b71618f31ddde2378b2bcd`. Exact source files and their MIT license
+are packaged under `cd_blt/resources/official/`. The evaluator retains official
+rendering, demonstrations, sampling, task scoring and centered macro aggregation,
+with a default cap of 500 examples per task.
+
+Prepare the official `eval_bundle` under `NANOCHAT_BASE_DIR`, including
+`core.yaml`, `eval_meta_data.csv` and the referenced `eval_data` files. Its source
+and preparation are documented in the pinned
+[Nanochat base evaluator](https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/scripts/base_eval.py).
+The output records source hashes, checkpoint hash, dataset hashes, task labels,
+per-task progress and the final aggregate.
+
+The adapter scores unknown answer bytes after replaying known final-prompt-block
+bytes. Observed EOB decisions enter block joint NLL; a right-censored final block
+does not acquire an invented EOB likelihood. Candidate scoring uses mean scored
+native-block joint NLL. Greedy diagnostics require complete byte/EOB equality,
+not block-level joint MAP. These interface choices differ from native BPE token
+normalization and are disclosed adaptations.
+
+Included tasks are HellaSwag zero-shot and few-shot, ARC Easy/Challenge, COPA,
+CommonsenseQA, PIQA, OpenBookQA, Winograd, WinoGrande, AGI Eval LSAT AR, BoolQ and
+BIG-bench language identification. The exact labels and order are in
+`cd_blt/resources/core13.json`.
+
+The subset excludes jeopardy, bigbench_qa_wikidata, lambada_openai,
+bigbench_dyck_languages, bigbench_cs_algorithms, bigbench_operators,
+bigbench_repeat_copy_logic, squad and coqa. These are valid language-model tasks;
+their exclusion describes the scope of this evaluation interface, not an
+inherent inability of latent models to be evaluated on them. This subset's
+score must be labeled **Adapted CORE13**, not official full CORE.
+
+## Continuations
+
+The training runner includes 12 English topic prefixes with two fixed sampling
+seeds each, temperature 0.7, a 1,536-byte threshold and a 512-block ceiling.
+The complete configuration is `cd_blt/resources/generation_topics12.json`.
+Keep full outputs and stop reasons. A preference assessment needs the actual
+texts; BPB, MSE and boundary statistics alone do not establish coherence.

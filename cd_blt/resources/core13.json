@@ -1,0 +1,39 @@
+{
+  "protocol": "CD_BLT_ADAPTED_CORE13",
+  "official_source_commit": "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd",
+  "included_task_labels": [
+    "hellaswag_zeroshot",
+    "arc_easy",
+    "arc_challenge",
+    "copa",
+    "commonsense_qa",
+    "piqa",
+    "openbook_qa",
+    "hellaswag",
+    "winograd",
+    "winogrande",
+    "agi_eval_lsat_ar",
+    "boolq",
+    "bigbench_language_identification"
+  ],
+  "excluded_task_labels": [
+    "jeopardy",
+    "bigbench_qa_wikidata",
+    "lambada_openai",
+    "bigbench_dyck_languages",
+    "bigbench_cs_algorithms",
+    "bigbench_operators",
+    "bigbench_repeat_copy_logic",
+    "squad",
+    "coqa"
+  ],
+  "interface_changes": [
+    "official_rendering_sampling_tasks_scoring_unchanged",
+    "reopen_exactly_final_prompt_block_and_teacher_force_known_bytes",
+    "score_only_unknown_continuation_bytes_and_observed_EOB",
+    "mean_scored_native_block_joint_NLL_preserved",
+    "native_greedy_equality_ignores_forced_known_bytes"
+  ],
+  "model_kind": "CD-BLT",
+  "max_per_task": 500
+}

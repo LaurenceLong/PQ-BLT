@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cd-blt"
+version = "0.1.0"
+description = "CD-BLT: Consumptive Decoding Byte Latent Transformer"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.9", "triton", "fla-core==0.5.2", "filelock", "requests", "pyarrow", "tiktoken", "rustbpe", "pyyaml", "jinja2", "numpy"]
+
+[tool.setuptools.packages.find]
+include = ["cd_blt*", "nanochat*"]
+
+[tool.setuptools.package-data]
+cd_blt = ["resources/*.json", "resources/official/*.py", "resources/official/LICENSE"]
+nanochat = ["LICENSE"]

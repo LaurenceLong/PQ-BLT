@@ -1,0 +1,74 @@
+{
+  "prompts": [
+    {
+      "category": "English science article",
+      "text": "The water cycle\n\nWater moves continuously between the oceans, the atmosphere, and the land. This process is powered by energy from the Sun. Evaporation begins when ",
+      "case": 0
+    },
+    {
+      "category": "English technical document",
+      "text": "Reliable data backups\n\nA backup system protects important files against accidental deletion and hardware failure. A useful design keeps more than one copy of the data. The first step is to ",
+      "case": 1
+    },
+    {
+      "category": "English explanatory article",
+      "text": "Why the seasons change\n\nThe Earth travels around the Sun once each year. Its axis is tilted, so different parts of the planet receive different amounts of sunlight. During the summer in the northern hemisphere, ",
+      "case": 2
+    },
+    {
+      "category": "English narrative",
+      "text": "The old library stood at the end of a quiet street. Every evening, Maya walked past its windows on her way home. One rainy afternoon, she noticed a small light moving between the shelves. She opened the door and ",
+      "case": 3
+    },
+    {
+      "case": 6,
+      "category": "English software tutorial",
+      "text": "Testing a small software change\n\nA useful test checks the behavior that a user depends on. It should be easy to run and should give a clear result when something goes wrong. Before changing the code, the developer should "
+    },
+    {
+      "case": 7,
+      "category": "English practical guide",
+      "text": "Planning a community garden\n\nThe neighbors want to turn an unused piece of land into a shared garden. They have a small budget and can meet on weekends. To make the project manageable, their first step should be "
+    },
+    {
+      "case": 8,
+      "category": "English explanatory article",
+      "text": "Keeping a room comfortable\n\nA room gains and loses heat through its walls, windows, and moving air. Changes in sunlight and outdoor temperature affect how warm the room feels. A practical way to reduce large temperature changes is to "
+    },
+    {
+      "case": 9,
+      "category": "English narrative",
+      "text": "The train was already late when Daniel reached the station. He found a folded note on the empty seat beside him, with his own name written across the front. As the loudspeaker announced another delay, he opened the note and "
+    },
+    {
+      "case": 10,
+      "category": "English cooking guide",
+      "text": "Making a simple loaf of bread\n\nA home baker has mixed flour, water, yeast, and salt into a soft dough. The dough has been kneaded and placed in a covered bowl. Before shaping the loaf, the baker should "
+    },
+    {
+      "case": 11,
+      "category": "English mechanical repair guide",
+      "text": "Repairing a bicycle puncture\n\nA cyclist notices that the rear tire has gone flat. The wheel has been removed, and a small hole has been found in the inner tube. To make a repair that lasts, the next step is to "
+    },
+    {
+      "case": 12,
+      "category": "English personal organization guide",
+      "text": "Planning a monthly household budget\n\nA household wants to understand where its money goes each month. Income is fairly regular, but bills and small purchases arrive at different times. A practical first step is to "
+    },
+    {
+      "case": 13,
+      "category": "English wildlife article",
+      "text": "A journey along the coast\n\nEach year, a flock of migratory birds follows the shoreline toward its breeding grounds. Along the way, the birds stop at wetlands to rest and feed. These stopping places matter because "
+    }
+  ],
+  "seed_offsets": [
+    0,
+    1000
+  ],
+  "seed_base": 20261105,
+  "max_new_bytes": 1536,
+  "max_blocks": 512,
+  "temperature": 0.7,
+  "outputs_per_model": 24,
+  "revision": "cd-blt-continuations-v1"
+}

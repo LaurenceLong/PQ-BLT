@@ -1,0 +1,16 @@
+{
+  "nanochat/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "nanochat/checkpoint_manager.py": "70749b9dd86a9f36d1218906c43b36ecaf42941eb35e56d158d454e71bc368e2",
+  "nanochat/common.py": "60296c7e227b22737ebb7f35aeebe08ebbb40547f8164854a5a7376615fbe7b4",
+  "nanochat/core_eval.py": "af5f188e58add52b952b1ea1c9e7cc0c057919d97af21006ab905cbc515fbc87",
+  "nanochat/dataloader.py": "800b602ceba96c7f407c9567e3af3c954761076989dda64e8c5e9578d9cd7a0b",
+  "nanochat/dataset.py": "de9f468e8c3000682219036d12255c81f7a353976f5ff4063fef11a10c6dc446",
+  "nanochat/engine.py": "2111b48c9a853e58e96bd6c914bac0d9c417e49254491cfd426f8f1365e5532d",
+  "nanochat/execution.py": "988a82a28871b3835781c48a57391bd3b7840687241ed8dc8714e68c2f0f7254",
+  "nanochat/flash_attention.py": "4f267e6d4ee9ed1ce6ffc6dddf5b6831004b10e76e69b90d9bf76250c097e320",
+  "nanochat/fp8.py": "c8566bf2559aad33e9dcdd08ff8e633b4d7e0748d81de91203fa91243ce6d736",
+  "nanochat/gpt.py": "8ff2f5936e3e5119f6c2c017eaa87d5b58b5ee8f042858efe152223fbbbf3520",
+  "nanochat/loss_eval.py": "9afedc5b17458626b4adda44c099a2ba33a15c956518462c11389f66f7d6a7b5",
+  "nanochat/optim.py": "e9ea7ae69faa4719ee957601a2ed0b79e67970cab24973821c649f9daf9d9433",
+  "nanochat/tokenizer.py": "8fb094ec1cb0e6da2e112e9b462bd7cfe901f2220308c5336dc5836613370ce8"
+}
