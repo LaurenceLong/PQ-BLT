@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cd-blt"
-version = "13.2.0"
+version = "13.2.1"
 description = "CD-BLT: Consumptive Decoding Byte Latent Transformer"
 readme = "README.md"
 requires-python = ">=3.10"

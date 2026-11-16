@@ -1,6 +1,6 @@
 # CD-BLT
 
-**Consumptive Decoding Byte Latent Transformer — DV13, version 13.2.0**
+**Consumptive Decoding Byte Latent Transformer — DV13, version 13.2.1**
 
 CD-BLT is a byte-level language model with learned variable-length blocks,
 a Transformer over 768-dimensional block latents, and sixteen independent
@@ -70,7 +70,9 @@ python -m cd_blt.evaluate_core --checkpoint /path/to/checkpoint.pt \
 Training uses Nanochat-compatible Parquet data and a tokenizer for packing;
 the model's output remains bytes and native controls. Optional `--split2`
 enables isolated auxiliary training at probability 0.02. See the training
-guide before changing exposure or resuming beyond a schedule horizon.
+guide for `--schedule-origin` when repeating a complete schedule from an
+existing checkpoint. Version 13.2.1 fixes the continuation schedule clock;
+the DV13 model architecture remains revision 13.2.0.
 
 The packaged evaluator runs the **13 choice-task component** through pinned
 official CORE task code. Its historical aggregate is Adapted CORE13, not full

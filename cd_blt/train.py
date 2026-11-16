@@ -14,6 +14,8 @@ def parse_args():
     p.add_argument("--output", required=True)
     p.add_argument("--stop-at", type=int, default=2520)
     p.add_argument("--schedule-steps", type=int, default=2520)
+    p.add_argument("--schedule-origin", type=int, default=None,
+                   help="cumulative update where this schedule begins; inherit checkpoint, else 0")
     p.add_argument("--physical-group-merge", type=int, default=2)
     p.add_argument("--total-packing-targets", type=int, default=524288)
     from .settings import SPLIT2_ENABLED_PROBABILITY
@@ -182,6 +184,8 @@ def main():
 
     resume_state = (torch.load(a.resume, map_location="cpu", mmap=True, weights_only=False)
                     if a.resume is not None else None)
+    schedule_origin = (a.schedule_origin if a.schedule_origin is not None else
+                       int((resume_state or {}).get("schedule_origin", 0)))
     inherited = resolve_model_config(resume_state) if resume_state is not None else {}
     defaults = dict(split_probability=SPLIT2_PROBABILITY, split_seed=SPLIT2_SEED)
     config = {key: (getattr(a, key) if getattr(a, key) is not None
@@ -380,6 +384,7 @@ def main():
             physical_group_merge=a.physical_group_merge,
             groups_per_update=groups_per_update,
             schedule_steps=a.schedule_steps,
+            schedule_origin=schedule_origin,
             hold_terminal_optimizer=a.hold_terminal_optimizer,
             initial_optimizer_scalars=[{k: g[k] for k in ("kind", "lr", "initial_lr", "momentum", "weight_decay") if k in g}
                                        for g in opt.param_groups],
@@ -478,6 +483,7 @@ def main():
                 cuda_rng=torch.cuda.get_rng_state(),
                 split_rng_state=m.split_rng.getstate(),
                 schedule_steps=a.schedule_steps,
+                schedule_origin=schedule_origin,
                 model_preset=m.architecture_alias,
                 boundary_policy_kind=m.boundary_policy_kind,
                 implementation_revision=m.implementation_revision,
@@ -552,25 +558,26 @@ def main():
             deferred_records.append(dict(metrics=v))
             hist = [x + y for x, y in zip(hist, v["histogram"])]
         horizon = a.schedule_steps
+        schedule_step = step - schedule_origin
         warmdown = round(0.65 * horizon)
         flat = horizon - warmdown
         mult = (
-            (step + 1) / 40
-            if step < 40
-            else 1.0 if step <= flat else (horizon - step) / warmdown * 0.95 + 0.05
+            (schedule_step + 1) / 40
+            if schedule_step < 40
+            else 1.0 if schedule_step <= flat else (horizon - schedule_step) / warmdown * 0.95 + 0.05
         )
         momentum = (
-            0.85 + 0.12 * step / 400
-            if step < 400
-            else 0.97 - 0.07 * max(0, step - flat) / warmdown
+            0.85 + 0.12 * schedule_step / 400
+            if schedule_step < 400
+            else 0.97 - 0.07 * max(0, schedule_step - flat) / warmdown
         )
-        if not (a.hold_terminal_optimizer and step >= horizon):
+        if not (a.hold_terminal_optimizer and schedule_step >= horizon):
             for group in opt.param_groups:
                 group["lr"] = group["initial_lr"] * mult
                 if group["kind"] == "muon":
                     group["momentum"] = momentum
                     group["weight_decay"] = (
-                        decay * 0.5 * (1 + math.cos(math.pi * step / horizon))
+                        decay * 0.5 * (1 + math.cos(math.pi * schedule_step / horizon))
                     )
         if m.depth_decoder:
             for parameter in m.decoder.parameters():
@@ -606,6 +613,10 @@ def main():
         row = dict(
             event="train",
             step=step + 1,
+            schedule_origin=schedule_origin,
+            schedule_step=schedule_step + 1,
+            schedule_lr_multiplier=mult,
+            muon_lr=next(g["lr"] for g in opt.param_groups if g["kind"] == "muon"),
             architecture=m.architecture_alias,
             termination="eob_or_cap16",
             **values,
@@ -621,6 +632,10 @@ def main():
             payload_bytes=B
         )
         if step == start_step:
+            row["optimizer_group_scalars"] = [
+                {k:g[k] for k in ("kind", "lr", "initial_lr", "momentum", "weight_decay") if k in g}
+                for g in opt.param_groups
+            ]
             row["profile_optimization_audits"] = {
                 name: getattr(m, name, None)
                 for name in (

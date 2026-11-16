@@ -1,5 +1,5 @@
 {
-  "version": "13.2.0",
+  "version": "13.2.1",
   "architecture": "DV13 / P3 decoder, no pre-prediction mixing",
   "source_files_sha256": {
     "checkpoint.py": "92318aed62e6354e0488967ddf87f0c8d9d67b5df3084027793855f0ad625d2e",
@@ -30,11 +30,11 @@
     "settings.py": "6023b5ed1d5c21d93e9ff3d3a1c13b246ce07c6df00003c546e6453ca98ea2ce",
     "split_auxiliary.py": "aad70b2f68d4f2aae680b80cc2cea316c9f8f529c7b1d0fb93135830ff468404",
     "statistics.py": "dde44cf62d0622248c1d15b64860a109470bff43f5fa1559a348a2d69cb4a563",
-    "train.py": "dcae64f471c6ddad714d8762901b9321cdb040b57224ddf421908b091f8b39f9",
+    "train.py": "76d915198163abf61d1709d92b974249661e607e3d2cb332129d4effa8efce26",
     "typed_packet_tables.py": "6e4ea1e1d3e3a72f549448906fe707d238d61c895e1749e0fb649562732aa101",
     "writer_layout.py": "a727fc7a52bd61c8018c79d5520019c6f7fd44f9b2d10b8f9098b47863b43f0e",
     "writer_target_tables.py": "5f08e43064165e9dcb8ec5f51d9f011c78bbde44397277f55efa1ed1d6b7bd79",
-    "__init__.py": "f95001c5cf472ac3baf079e760b2d5e58846ba69b6353fe1345f3793de3ba463",
+    "__init__.py": "f6ed57e720228a98e7e94b03531e92a87b3a8e5f0293f53de1f0edfe56913d9b",
     "resources/core13.json": "d728dd355880d57bf758ad465f31522949049a84ec53d0ce1592151748539ca7",
     "resources/generation_topics12.json": "beae074cf9b51b9a6f243332172479acde904feb309920b4e327eaa0c526da9b",
     "resources/official/base_eval.py": "644083a99ded710f677b25168ca76fd0416dc7ef3890d346a72f76a20bb522fe",
@@ -70,7 +70,7 @@
     "settings.py": "6023b5ed1d5c21d93e9ff3d3a1c13b246ce07c6df00003c546e6453ca98ea2ce",
     "split_auxiliary.py": "aad70b2f68d4f2aae680b80cc2cea316c9f8f529c7b1d0fb93135830ff468404",
     "statistics.py": "dde44cf62d0622248c1d15b64860a109470bff43f5fa1559a348a2d69cb4a563",
-    "train.py": "8061edaeefde956c7ad928929d3ebb56bf5385e3ba80ff01b756d9cbd6f4600e",
+    "train.py": "42e28866f73289b35e7e01d9d37686f24004d5f7f7ee09fbb624d4f53c333e7d",
     "typed_packet_tables.py": "6e4ea1e1d3e3a72f549448906fe707d238d61c895e1749e0fb649562732aa101",
     "writer_layout.py": "a727fc7a52bd61c8018c79d5520019c6f7fd44f9b2d10b8f9098b47863b43f0e",
     "writer_target_tables.py": "5f08e43064165e9dcb8ec5f51d9f011c78bbde44397277f55efa1ed1d6b7bd79",
@@ -81,6 +81,7 @@
     "resources/official/core_eval.py": "9303997ff17fa48ad5e5730f33b7e79a687cc2a1fdad928666bb63dc3514c51d",
     "resources/official/LICENSE": "01b2c7f41eae028197cd39e53ac52c43dcb1eabe42dfa69f11551313c499414a"
   },
-  "normalization": "Project files use LF and one terminal newline; Python ASTs identical. Pinned official resources retain original bytes.",
-  "validation": "Static source/package checks only; no local ML execution."
+  "normalization": "Project files use LF and one terminal newline; train.py AST identical to maintained source. Package __version__ is13.2.1; model architecture unchanged. Official resources retain original bytes.",
+  "validation": "Static source/package checks only; no local ML execution.",
+  "model_implementation_revision": "13.2.0"
 }

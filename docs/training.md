@@ -48,20 +48,30 @@ restores RNG state. Replay can take time before the opening record appears.
 
 Stopping update, schedule horizon, validation updates and checkpoint updates
 are separate settings. For an additional 2,520 updates from a completed 2,520
-checkpoint, this explicit recipe holds its last optimizer scalars after the
-original schedule horizon, without a new warmup or LR restart:
+checkpoint, this explicit recipe repeats the original 2,520-update schedule from the
+checkpoint. It retains model weights, optimizer moments, RNG and data position;
+the schedule uses local update index `cumulative_update - 2520`:
 
 ```bash
 python -m cd_blt.train --output runs/continue \
   --resume /path/to/full2520/training-state.pt \
-  --stop-at 5040 --schedule-steps 2520 --hold-terminal-optimizer \
+  --stop-at 5040 --schedule-steps 2520 --schedule-origin 2520 \
   --total-packing-targets 524288 --physical-group-merge 2 \
   --eval-steps 3020,3520,4020,4520,5020,5040 \
   --checkpoint-steps 3520,5040
 ```
 
-`--hold-terminal-optimizer` keeps the loaded terminal learning rates, Muon
-momentum and weight decay beyond the horizon. It does not reset optimizer state.
+`--schedule-origin 2520` restarts the schedule clock for the new cycle:
+40 warmup updates, the original plateau, then a 65% linear warmdown to 5% of
+the original learning rates. Muon momentum and cosine weight decay use the
+same local clock. Optimizer moments are retained. The origin is checkpointed
+and inherited on later resume, including a pause after the first 1,000 new
+updates; do not restart the clock again at that pause.
+
+Without an explicit origin, fresh runs start at zero and resumes inherit the
+saved origin (old checkpoints default to zero). Stopping update and schedule
+horizon remain distinct. `--hold-terminal-optimizer` is a separate opt-in
+fixed-terminal recipe; it does not repeat the original training schedule.
 `--skip-generation` omits endpoint sample generation at an intermediate stop;
 it does not suppress validation or checkpoint saving. CORE evaluation is a
 separate serial GPU workload, not an automatic action of the training command.
