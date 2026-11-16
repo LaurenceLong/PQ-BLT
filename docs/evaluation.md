@@ -15,10 +15,10 @@ directly. Main calls per payload byte measure logical compression.
 
 ## Packaged choice-task component (historical Adapted CORE13)
 
-`python -m cd_blt.evaluate_core` uses the official Nanochat CORE task and
+`python -m pq_blt.evaluate_core` uses the official Nanochat CORE task and
 aggregation code pinned at upstream commit
 `92d63d4e8bb4df75c3b71618f31ddde2378b2bcd`. Exact source files and their MIT license
-are packaged under `cd_blt/resources/official/`. The evaluator retains official
+are packaged under `pq_blt/resources/official/`. The evaluator retains official
 rendering, demonstrations, sampling, task scoring and centered macro aggregation,
 with a default cap of 500 examples per task.
 
@@ -39,7 +39,7 @@ normalization and are disclosed adaptations.
 Included tasks are HellaSwag zero-shot and few-shot, ARC Easy/Challenge, COPA,
 CommonsenseQA, PIQA, OpenBookQA, Winograd, WinoGrande, AGI Eval LSAT AR, BoolQ and
 BIG-bench language identification. The exact labels and order are in
-`cd_blt/resources/core13.json`.
+`pq_blt/resources/core13.json`.
 
 The subset excludes jeopardy, bigbench_qa_wikidata, lambada_openai,
 bigbench_dyck_languages, bigbench_cs_algorithms, bigbench_operators,
@@ -52,7 +52,7 @@ score must be labeled **Adapted CORE13**, not official full CORE.
 
 The training runner includes 12 English topic prefixes with two fixed sampling
 seeds each, temperature 0.7, a 1,536-byte threshold and a 512-block ceiling.
-The complete configuration is `cd_blt/resources/generation_topics12.json`.
+The complete configuration is `pq_blt/resources/generation_topics12.json`.
 Keep full outputs and stop reasons. A preference assessment needs the actual
 texts; BPB, MSE and boundary statistics alone do not establish coherence.
 
@@ -73,7 +73,7 @@ datasets, prompts, demonstrations and stopping behavior, with adapter difference
 recorded explicitly. Report candidate-versus-control task W/L/T only with matched
 complete evidence.
 
-The standalone `cd_blt.evaluate_core` command packages the 13 choice tasks and
+The standalone `pq_blt.evaluate_core` command packages the 13 choice tasks and
 their historical official-task aggregate. It does not implement the separate
 nine-task completion runner or automatically emit Calibrated CORE22. Do not
 label its result full CORE22 or rank models from that subset alone.

@@ -1,4 +1,4 @@
-"""Train DV13 on the assigned remote CUDA GPU."""
+"""Train PQBLT on the assigned remote CUDA GPU."""
 
 import argparse
 import hashlib
@@ -164,8 +164,8 @@ def main():
     from nanochat.dataloader import (
         tokenizing_distributed_data_loader_with_state_bos_bestfit,
     )
-    from cd_blt.data import document_slices
-    from cd_blt.config import POLICY_DISCOUNT_GAMMA, TARGET_MAIN_RATE, RATE_BIAS_GAIN
+    from pq_blt.data import document_slices
+    from pq_blt.config import POLICY_DISCOUNT_GAMMA, TARGET_MAIN_RATE, RATE_BIAS_GAIN
 
     began = time.time()
     eval_steps = {int(value) for value in a.eval_steps.split(",") if value}
@@ -174,13 +174,13 @@ def main():
     torch.manual_seed(42)
     torch._dynamo.config.recompile_limit = 128
     torch._dynamo.config.accumulated_recompile_limit = 1024
-    from cd_blt.model import DV13
-    from cd_blt.checkpoint import resolve_model_config
-    from cd_blt.host import configure_pinned_metadata
-    from cd_blt.settings import SPLIT2_PROBABILITY, SPLIT2_SEED
-    from cd_blt.cohort import generate_cohort
-    from cd_blt.metrics import materialize
-    from cd_blt.typed_packet_tables import release_after_sync
+    from pq_blt.model import PQBLT
+    from pq_blt.checkpoint import resolve_model_config
+    from pq_blt.host import configure_pinned_metadata
+    from pq_blt.settings import SPLIT2_PROBABILITY, SPLIT2_SEED
+    from pq_blt.cohort import generate_cohort
+    from pq_blt.metrics import materialize
+    from pq_blt.typed_packet_tables import release_after_sync
 
     resume_state = (torch.load(a.resume, map_location="cpu", mmap=True, weights_only=False)
                     if a.resume is not None else None)
@@ -191,7 +191,7 @@ def main():
     config = {key: (getattr(a, key) if getattr(a, key) is not None
                     else inherited.get(key, default)) for key, default in defaults.items()}
     configure_pinned_metadata(a.pinned_metadata)
-    m = DV13(**config)
+    m = PQBLT(**config)
     m.runtime_optim["pinned_metadata"] = a.pinned_metadata
     runtime_optim = m.runtime_optim
     scale = math.sqrt(a.total_packing_targets / 524288)
@@ -504,7 +504,7 @@ def main():
 
     train_seconds = 0.0
     peak = peak_reserved = 0
-    profile_position_entropy = os.environ.get("CDBLT_PROFILE_POSITION_ENTROPY") == "1"
+    profile_position_entropy = os.environ.get("PQBLT_PROFILE_POSITION_ENTROPY") == "1"
     for step in range(start_step, a.stop_at):
         clock = time.time()
         if profile_position_entropy and step == 384:
@@ -720,7 +720,7 @@ def main():
             rate_bias_gain=RATE_BIAS_GAIN,
             policy_baseline="GDN_future_symbol_NLL_plus_leave_one_document_out_residual_rate",
             boundary_features_gradient="detached",
-            note="DV13 uses the P3 progressive768 three-query learned-fusion decoder with post SwiGLU. SPLIT2 is optional and its actual probability is recorded in model_config/opening. When enabled, original-history queries batch up to512 positions with immediate backward and one Main-only cache VJP, without prefix forward replay. Weights stay fixed until one optimizer update after all physical groups. Auxiliary Decoder reads known-fragment plus predicted-fragment slots. Audit uses "
+            note="PQBLT uses the P3 progressive768 three-query learned-fusion decoder with post SwiGLU. SPLIT2 is optional and its actual probability is recorded in model_config/opening. When enabled, original-history queries batch up to512 positions with immediate backward and one Main-only cache VJP, without prefix forward replay. Weights stay fixed until one optimizer update after all physical groups. Auxiliary Decoder reads known-fragment plus predicted-fragment slots. Audit uses "
             + m.boundary_audit_rule
             + "; generation uses prefix-conditioned EOB stopping with deterministic16-bytecap. Actor features and advantages remain stopped; bpb includes ordinary bytes, EOB and document-native NLL; auxiliary losses are excluded. Selected-partition cost, not boundary-marginal text probability.",
         ),

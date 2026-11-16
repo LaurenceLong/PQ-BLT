@@ -1,4 +1,4 @@
-"""CDBLT next-block likelihood, Segmenter CE and discounted policy credit."""
+"""PQBLT next-block likelihood, Segmenter CE and discounted policy credit."""
 
 import torch
 import math

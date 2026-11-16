@@ -34,6 +34,6 @@
     "mean_scored_native_block_joint_NLL_preserved",
     "native_greedy_equality_ignores_forced_known_bytes"
   ],
-  "model_kind": "DV13 native BLT; original choice outcomes for calibrated aggregation",
+  "model_kind": "PQ-BLT native BLT; original choice outcomes for calibrated aggregation",
   "max_per_task": 500
 }

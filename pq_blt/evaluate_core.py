@@ -1,4 +1,4 @@
-"""Evaluate a CD-BLT checkpoint with the packaged Adapted CORE interface."""
+"""Evaluate a PQ-BLT checkpoint with the packaged Adapted CORE interface."""
 
 import argparse
 import ast

@@ -1,4 +1,4 @@
-"""DV13: fixed 768d replacement canvas, three queries and learned fusion.
+"""PQBLT: fixed 768d replacement query input, three queries and learned fusion.
 
 The sixteen byte stages have independent weights. Previous-block latents enter
 only K/V; the three queries are feature slots, not temporal byte positions.

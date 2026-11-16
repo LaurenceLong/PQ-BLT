@@ -7,9 +7,9 @@ These are declared model-interface adaptations, not official-equivalent CORE.
 
 import math
 import torch
-from cd_blt.config import BASE_VOCAB, BOS, EOB
-from cd_blt.layers import rms
-from cd_blt.host import host_tensor
+from pq_blt.config import BASE_VOCAB, BOS, EOB
+from pq_blt.layers import rms
+from pq_blt.host import host_tensor
 
 
 def generative_packet_costs(
@@ -21,7 +21,7 @@ def generative_packet_costs(
     previous_latent=None,
     known_prefix_lengths=None,
 ):
-    from cd_blt.packet_tables import packet_tables
+    from pq_blt.packet_tables import packet_tables
 
     device = latent.device
     lengths, raw_targets, _ = packet_tables(self, packets, device)

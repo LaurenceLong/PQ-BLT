@@ -1,4 +1,4 @@
-"""CD-BLT: byte-latent language modeling with consumptive decoding."""
+"""PQ-BLT: Byte Latent Transformer with Progressive Query Construction."""
 
 import random
 from types import MethodType
@@ -20,9 +20,9 @@ from .decoder import DepthByteDecoder
 from .settings import SPLIT2_PROBABILITY, SPLIT2_SEED
 
 
-class DV13(nn.Module):
-    architecture_name = "cd-blt"
-    architecture_alias = "DV13"
+class PQBLT(nn.Module):
+    architecture_name = "pq-blt"
+    architecture_alias = "PQ-BLT"
     implementation_revision = "13.2.0"
     open_last_block_inference = True
     packed_training_loss = depth_decoder = previous_block_in_kv = True
@@ -128,7 +128,7 @@ class DV13(nn.Module):
         )
 
     def model_config(self):
-        return dict(architecture="dv13",
+        return dict(architecture="pq-blt",
                     split_probability=self.split_probability, split_seed=self.split_seed)
 
     @torch.no_grad()
@@ -192,7 +192,3 @@ class DV13(nn.Module):
             weight = self.lm_head.weight[:, : features.size(-1)]
             return F.linear(features, weight.to(features.dtype)).float()
         return self.lm_head(features).float()
-
-
-# Preserve the established adapter/import name; DV13 is the only architecture.
-CDBLT = DV13

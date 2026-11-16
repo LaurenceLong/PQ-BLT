@@ -10,7 +10,7 @@ differs from upstream. The only AST-level change in these support modules is
 variables can override the dataset download endpoint. Defaults retain the
 upstream dataset URL. Exact distributed file hashes are recorded in FILES.json.
 
-The separate official CORE sources at `cd_blt/resources/official/` are exact
+The separate official CORE sources at `pq_blt/resources/official/` are exact
 upstream bytes from the same revision, with their own copy of the MIT notice.
 Their SHA-256 hashes are:
 

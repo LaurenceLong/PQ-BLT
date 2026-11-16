@@ -70,5 +70,5 @@
   "max_blocks": 512,
   "temperature": 0.7,
   "outputs_per_model": 24,
-  "revision": "cd-blt-continuations-v1"
+  "revision": "pq-blt-continuations-v1"
 }

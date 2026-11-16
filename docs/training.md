@@ -31,7 +31,7 @@ feedback target of 0.14286146479880446 Main calls per payload byte. The schedule
 horizon is set separately from the stopping update:
 
 ```bash
-python -m cd_blt.train --output runs/train \
+python -m pq_blt.train --output runs/train \
   --stop-at 2520 --schedule-steps 2520 \
   --total-packing-targets 524288 --physical-group-merge 2
 ```
@@ -53,7 +53,7 @@ checkpoint. It retains model weights, optimizer moments, RNG and data position;
 the schedule uses local update index `cumulative_update - 2520`:
 
 ```bash
-python -m cd_blt.train --output runs/continue \
+python -m pq_blt.train --output runs/continue \
   --resume /path/to/full2520/training-state.pt \
   --stop-at 5040 --schedule-steps 2520 --schedule-origin 2520 \
   --total-packing-targets 524288 --physical-group-merge 2 \
@@ -69,7 +69,7 @@ and inherited on later resume, including a pause after the first 1,000 new
 updates; do not restart the clock again at that pause.
 
 Without an explicit origin, fresh runs start at zero and resumes inherit the
-saved origin (old checkpoints default to zero). Stopping update and schedule
+saved origin. Stopping update and schedule
 horizon remain distinct. `--hold-terminal-optimizer` is a separate opt-in
 fixed-terminal recipe; it does not repeat the original training schedule.
 `--skip-generation` omits endpoint sample generation at an intermediate stop;

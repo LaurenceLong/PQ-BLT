@@ -1,6 +1,6 @@
 # PQ-BLT
 
-**Byte Latent Transformer with Progressive Query Construction — DV13, version 13.2.1**
+**Byte Latent Transformer with Progressive Query Construction — P3 decoder, version 14.0.0**
 
 PQ-BLT is a byte-level language model with learned variable-length blocks,
 a Transformer over 768-dimensional block latents, and sixteen independent
@@ -18,10 +18,12 @@ prediction remains available in fixed block-level memory. Progressive refers
 to query construction across byte positions, not increasing query/head counts
 or recurrent refinement of the previous attention output.
 
-The project was renamed from CD-BLT to PQ-BLT on 2026-11-16. Historical
-experiments, releases and tags retain their original names. The distribution
-name `cd-blt`, Python namespace `cd_blt`, checkpoint identifiers and existing
-commands remain unchanged for compatibility. This is a naming change only.
+The project was renamed from CD-BLT to PQ-BLT on 2026-11-16. Version 14.0.0
+completes the clean-forward migration: distribution `pq-blt`, Python namespace
+`pq_blt`, model class `pq_blt.model.PQBLT`, and checkpoint architecture `pq-blt`.
+There are no legacy namespace/class aliases or checkpoint-format adapters.
+Historical experiments, releases and tags retain their original names; use
+their original source to reproduce them. The model equations are unchanged.
 
 Repository: [LaurenceLong/PQ-BLT](https://github.com/LaurenceLong/PQ-BLT).
 
@@ -58,7 +60,7 @@ do not establish compatibility with every GPU or runtime.
 ## Generate
 
 ```bash
-python -m cd_blt.generate --checkpoint /path/to/checkpoint.pt \
+python -m pq_blt.generate --checkpoint /path/to/checkpoint.pt \
   --prompt 'The water cycle is important because' \
   --temperature 0.7 --max-new-bytes 256
 ```
@@ -66,17 +68,18 @@ python -m cd_blt.generate --checkpoint /path/to/checkpoint.pt \
 The final prompt block is reopened and its known bytes replayed before its
 unknown suffix is generated. Output JSON includes raw bytes, display text and
 stopping information. Weights, tokenizer assets and datasets are not included.
-Load only trusted PyTorch checkpoints. Existing no-mixing DV13/P3 checkpoints
-load strictly; historical mixing checkpoints require their original source.
+Load only trusted PyTorch checkpoints. Current checkpoints must carry
+`model_config.architecture="pq-blt"`; historical checkpoints require their
+original release. Bare state dictionaries are not a supported checkpoint format.
 
 ## Train and evaluate
 
 ```bash
-python -m cd_blt.train --output runs/train \
+python -m pq_blt.train --output runs/train \
   --stop-at 2520 --schedule-steps 2520 \
   --total-packing-targets 524288 --physical-group-merge 2
 
-python -m cd_blt.evaluate_core --checkpoint /path/to/checkpoint.pt \
+python -m pq_blt.evaluate_core --checkpoint /path/to/checkpoint.pt \
   --output runs/core13
 ```
 
@@ -84,8 +87,8 @@ Training uses Nanochat-compatible Parquet data and a tokenizer for packing;
 the model's output remains bytes and native controls. Optional `--split2`
 enables isolated auxiliary training at probability 0.02. See the training
 guide for `--schedule-origin` when repeating a complete schedule from an
-existing checkpoint. Version 13.2.1 fixes the continuation schedule clock;
-the DV13 model architecture remains revision 13.2.0.
+existing PQ-BLT checkpoint. The continuation schedule clock retains the
+previously implemented fix; the P3 model equations are unchanged.
 
 The packaged evaluator runs the **13 choice-task component** through pinned
 official CORE task code. Its historical aggregate is Adapted CORE13, not full
@@ -95,7 +98,7 @@ and the standalone package's limits.
 
 ## Source and attribution
 
-`cd_blt/` contains model, training, generation and evaluation interfaces.
+`pq_blt/` contains model, training, generation and evaluation interfaces.
 `nanochat/` contains supporting Nanochat code; vendored hashes and licenses are
 under [third_party/nanochat](third_party/nanochat). The release source manifest
 is [SOURCE_MANIFEST.json](SOURCE_MANIFEST.json).

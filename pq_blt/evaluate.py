@@ -1,4 +1,4 @@
-"""Evaluate a DV13 checkpoint on its fixed validation data; remote GPU only."""
+"""Evaluate a PQBLT checkpoint on its fixed validation data; remote GPU only."""
 
 import argparse
 import hashlib
