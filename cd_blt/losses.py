@@ -70,7 +70,19 @@ def forward_documents(self, docs, details=False):
         device=inputs.device,
         dtype=torch.long,
     )
-    h = self.main_call(inputs, cu_seqlens=cu, positions=position, max_length=maximum)
+    self._split_auxiliary_plan = None
+    if self.training and self.split_probability:
+        from .split_auxiliary import prepare_auxiliary
+
+        self._split_auxiliary_plan = prepare_auxiliary(self, docs, all_spans, z)
+    if self._split_auxiliary_plan is not None:
+        h, prefix_cache = self.main_call(
+            inputs, cu_seqlens=cu, positions=position, max_length=maximum,
+            return_prefix_cache=True,
+        )
+        self._split_auxiliary_plan['prefix_cache'] = prefix_cache
+    else:
+        h = self.main_call(inputs, cu_seqlens=cu, positions=position, max_length=maximum)
     predicted = self.prediction(h)
     if device_history:
         previous, history_lengths = previous_block_history(
@@ -165,4 +177,11 @@ def forward_documents(self, docs, details=False):
     metrics["policy_surrogate"] = scalar(self, policy_loss)
     if details:
         metrics["pieces"] = pieces
+    auxiliary_metrics = dict(auxiliary_byte_nats=0, auxiliary_eob_nats=0,
+                             auxiliary_latent_sum=0, auxiliary_alignment_bytes=0,
+                             auxiliary_main_positions=0, auxiliary_target_bytes=0,
+                             auxiliary_reused_prefix_positions=0,
+                             auxiliary_prefix_vjp_calls=0)
+    metrics.update(auxiliary_metrics)
+    metrics.update(self.split_group_metrics)
     return (objective, metrics)

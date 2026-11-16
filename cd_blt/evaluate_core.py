@@ -23,7 +23,6 @@ def main():
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-per-task", type=int, default=500)
-    parser.add_argument("--token-mixing-layers", type=int)
     args = parser.parse_args()
     source = Path(__file__).resolve().parents[1]
     out = args.output
@@ -59,7 +58,7 @@ def main():
         )
         official = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(official)
-        model, metadata = load_checkpoint(args.checkpoint, args.token_mixing_layers)
+        model, metadata = load_checkpoint(args.checkpoint)
         step = metadata.get("step", None)
         model.eval()
         backend = NativeEOBBackend(model)

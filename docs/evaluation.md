@@ -13,7 +13,7 @@ predicted and next-block encoded latents, mean squared difference per dimension,
 weighted by complete ordinary-block bytes. It does not measure text coherence
 directly. Main calls per payload byte measure logical compression.
 
-## Adapted CORE13
+## Packaged choice-task component (historical Adapted CORE13)
 
 `python -m cd_blt.evaluate_core` uses the official Nanochat CORE task and
 aggregation code pinned at upstream commit
@@ -55,3 +55,30 @@ seeds each, temperature 0.7, a 1,536-byte threshold and a 512-block ceiling.
 The complete configuration is `cd_blt/resources/generation_topics12.json`.
 Keep full outputs and stop reasons. A preference assessment needs the actual
 texts; BPB, MSE and boundary statistics alone do not establish coherence.
+
+## Calibrated CORE22 research reporting
+
+Current research ranking uses **BLT Calibrated CORE22** or **BPE Calibrated
+CORE22**, preserving each model's native tokenization and inference interface.
+It is an explicitly changed scoring protocol, distinct from the original
+official aggregate and historical Adapted CORE13.
+
+For each choice task with actual K classes, the calibrated score is
+`(sum_k(correct_k/gold_count_k) − 1)/(K − 1)`. Every constant-option predictor
+therefore scores zero. Retain class counts and recalls. Nine native-text tasks
+use exact UTF-8 answer-prefix completion scoring under the authorized protocol.
+All 22 tasks receive equal weight; missing tasks remain pending and are never
+inferred from an accuracy aggregate. Preserve the pinned official source,
+datasets, prompts, demonstrations and stopping behavior, with adapter differences
+recorded explicitly. Report candidate-versus-control task W/L/T only with matched
+complete evidence.
+
+The standalone `cd_blt.evaluate_core` command packages the 13 choice tasks and
+their historical official-task aggregate. It does not implement the separate
+nine-task completion runner or automatically emit Calibrated CORE22. Do not
+label its result full CORE22 or rank models from that subset alone.
+
+BPB comparisons also require the same documents, payload denominator and
+likelihood definition. A daily validation slice and a different BPE reference
+slice are not a matched comparison. BLT selected-boundary likelihood is distinct
+from marginal likelihood over every possible block partition.

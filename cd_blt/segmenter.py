@@ -205,6 +205,19 @@ def install_window_segmenter(model):
         )
         self.boundary_records, self.boundary_reference_costs = records, reference
         self.segmenter_lm_nats, self.segmenter_lm_targets = nll, count
+        # The full primary path remains clean, including policy credit and
+        # the rate-controller observations. Auxiliary forks are added only
+        # after the original clean objective has been computed.
+        self.split_group_metrics = dict(
+                split_original_blocks=sum(map(len, layouts)),
+                split_eligible_blocks=sum(
+                    right-left >= 2 for spans in layouts for left, right in spans
+                ) if self.training and self.split_probability else 0,
+                split_added_blocks=0,
+                split_original_documents=len(layouts),
+                split_selected_documents=0,
+                split_augmented_documents=0,
+        )
         ready.extend(zip(layouts, means))
         try:
             return original_forward(docs, *args, **kwargs)

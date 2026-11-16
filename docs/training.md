@@ -40,11 +40,35 @@ Outputs include JSON metrics, validation records, generated continuations and
 trusted PyTorch training checkpoints. Checkpoints contain model configuration,
 optimizer state, RNG state and consumed data-order information.
 
-For continuation, pass `--resume /path/to/training-state.pt`, keep the same
-schedule horizon, data/tokenizer, grouping and mixing depth, and increase
-`--stop-at` within that horizon. The runner replays consumed native rows and
-checks their order hash before restoring optimizer/RNG state. This is not a
-generic cross-recipe checkpoint migration facility.
+For continuation, pass `--resume /path/to/training-state.pt` and retain data,
+tokenizer and grouping identities. Omitted SPLIT2 settings inherit the checkpoint;
+`--split-probability 0` explicitly disables it. The runner restores strict model
+and optimizer state, replays consumed native rows, checks their order hash and
+restores RNG state. Replay can take time before the opening record appears.
+
+Stopping update, schedule horizon, validation updates and checkpoint updates
+are separate settings. For an additional 2,520 updates from a completed 2,520
+checkpoint, this explicit recipe holds its last optimizer scalars after the
+original schedule horizon, without a new warmup or LR restart:
+
+```bash
+python -m cd_blt.train --output runs/continue \
+  --resume /path/to/full2520/training-state.pt \
+  --stop-at 5040 --schedule-steps 2520 --hold-terminal-optimizer \
+  --total-packing-targets 524288 --physical-group-merge 2 \
+  --eval-steps 3020,3520,4020,4520,5020,5040 \
+  --checkpoint-steps 3520,5040
+```
+
+`--hold-terminal-optimizer` keeps the loaded terminal learning rates, Muon
+momentum and weight decay beyond the horizon. It does not reset optimizer state.
+`--skip-generation` omits endpoint sample generation at an intermediate stop;
+it does not suppress validation or checkpoint saving. CORE evaluation is a
+separate serial GPU workload, not an automatic action of the training command.
+
+Optional `--split2` enables isolated auxiliary training at probability 0.02;
+`--split-probability P` selects another value. `--pinned-metadata` is an explicit,
+default-off cost experiment, not an adopted performance improvement.
 
 The implementation constructs the model on CUDA. Dataset preparation, model
 execution and kernel compilation should use an appropriately provisioned

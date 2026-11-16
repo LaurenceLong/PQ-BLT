@@ -1,13 +1,13 @@
 """CD-BLT: byte-latent language modeling with consumptive decoding."""
 
-from functools import partial
+import random
 from types import MethodType
 import torch
 from torch import nn
 from torch.nn import functional as F
 from nanochat.common import COMPUTE_DTYPE
 from nanochat.gpt import Linear
-from .config import BASE_VOCAB, BOS, MAX_BLOCK_BYTES, TOKEN_MIXING_LAYERS
+from .config import BASE_VOCAB, BOS, MAX_BLOCK_BYTES
 from .initialization import seeded, projection_offset, make_lm_head
 from .layers import BlockEncoder, CausalGDNStack, initialize_linear
 from .main import NanoChatLatentTrunk
@@ -17,12 +17,13 @@ from .losses import forward_documents
 from .optimizer import setup_optimizer, extra_optimizer_groups as baseline_extra_groups
 from .runtime import install_aten, install_vector_chunk_indices
 from .decoder import DepthByteDecoder
+from .settings import SPLIT2_PROBABILITY, SPLIT2_SEED
 
 
-class CDBLT(nn.Module):
+class DV13(nn.Module):
     architecture_name = "cd-blt"
-    architecture_alias = "CD-BLT"
-    implementation_revision = "0.1.0"
+    architecture_alias = "DV13"
+    implementation_revision = "13.2.0"
     open_last_block_inference = True
     packed_training_loss = depth_decoder = previous_block_in_kv = True
     previous_prediction_in_kv = encoder_reads_host_lengths = False
@@ -32,7 +33,7 @@ class CDBLT(nn.Module):
     boundary_action_space = "categorical_lengths_up_to_16"
     rate_bias_direction = -1.0
     training_alignment_weight = 0.25
-    decoder_memory_readout = "previous_wenc_and_fixed_current_3x256_kv"
+    decoder_memory_readout = "three_current_state_queries_fixed_previous_and_prediction_kv"
     io_width, segmenter_width, segmenter_depth = (48, 256, 4)
     decoder_width, decoder_depth, encoder_depth, max_block_bytes = (256, 16, 2, 16)
     defer_training_metrics = True
@@ -40,15 +41,13 @@ class CDBLT(nn.Module):
     encoder_name = "fixed_identity_plus_swiglu768_residual"
     setup_optimizer = setup_optimizer
 
-    def __init__(self, token_mixing_layers=TOKEN_MIXING_LAYERS):
+    def __init__(self, split_probability=SPLIT2_PROBABILITY, split_seed=SPLIT2_SEED):
         super().__init__()
-        if (
-            not isinstance(token_mixing_layers, int)
-            or isinstance(token_mixing_layers, bool)
-            or token_mixing_layers < 0
-        ):
-            raise ValueError("token_mixing_layers must be a nonnegative integer")
-        self.token_mixing_layers = token_mixing_layers
+        if not 0.0 <= split_probability <= 1.0:
+            raise ValueError("split_probability must be between 0 and 1")
+        self.split_probability, self.split_seed = split_probability, split_seed
+        self.split_rng = random.Random(split_seed)
+        self.split_group_metrics = {}
         with seeded(42):
             self.main = NanoChatLatentTrunk()
         with seeded(20261122):
@@ -56,7 +55,7 @@ class CDBLT(nn.Module):
         with seeded(20261104):
             self.encoder = BlockEncoder()
         with seeded(2026110901):
-            self.decoder = DepthByteDecoder(token_mixing_layers)
+            self.decoder = DepthByteDecoder()
         with seeded(20261130):
             self.prediction = Linear(768, 768, bias=False)
             nn.init.eye_(self.prediction.weight)
@@ -71,17 +70,6 @@ class CDBLT(nn.Module):
         self.boundary_call_cost = 0.2
         self.register_buffer("boundary_rate_bias", torch.tensor(0.0))
         self.cuda()
-        with seeded(2026111203):
-            for stage in self.decoder.stages:
-                reader = stage.differential
-                reader.slot_width, reader.slot_count = (256, 3)
-                projection = Linear(256, reader.key_value.out_features, bias=False)
-                initialize_linear(projection)
-                reader.key_value = projection.cuda()
-        self.decoder.latent_memory_slots = 3
-        self.decoder.cross_key_value_projection = [256, 256]
-        with seeded(2026111101):
-            self.decoder.install_token_mixing(token_mixing_layers)
         import torch._functorch.config as compiler_config
         import torch.compiler.config as cache_config
 
@@ -102,9 +90,23 @@ class CDBLT(nn.Module):
             alignment_history_through_main=True,
             direct_history_generation_gradient=True,
             decoder_memory_slots=6,
-            pre_prediction_token_mixing_layers=token_mixing_layers,
-            alignment_before_pre_token_mix=True,
-            total_decoder_compute_layers=16 + token_mixing_layers,
+            alignment_source="raw_wpred_prediction",
+            total_decoder_compute_layers=16,
+            progressive_replacement=True,
+            query_token_count=3,
+            query_projection=True,
+            progressive_swiglu_hidden=768,
+            decoder_post_swiglu=True,
+            stage_weight_sharing=False,
+            split_probability=split_probability,
+            split_seed=split_seed,
+            split_policy_credit="clean_path_only_auxiliary_gradient_isolated",
+            split_auxiliary="clean_prefix_plus_fragment1_predict_fragment2",
+            split_auxiliary_weight=1.0,
+            split_sampling_unit="original_document_slice_bernoulli_clean_plus_aux",
+            split_auxiliary_execution="live_clean_layer_KV_reuse_512query_chunks_Mainonly_prefixVJP_one_update",
+            split_auxiliary_attention="shared_prefix_SDPA_explicit_ancestry_window_plus_own_query_only",
+            split_auxiliary_shared_parameters="detached_embedding_projection_lmhead",
         )
         install_aten(self)
         self.forward_documents = MethodType(forward_documents, self)
@@ -121,19 +123,13 @@ class CDBLT(nn.Module):
     def sample_block(
         self, predicted, temperature=0.0, previous=(BOS,), previous_latent=None
     ):
-        previous = previous[-1:]
-        history = [len(previous), *previous, *[0] * (16 - len(previous))]
-        table = host_tensor([history], device=predicted.device, dtype=torch.long)
         return self.decoder.sample_block(
-            predicted[None],
-            table,
-            self.embed,
-            self.lm_logits,
-            temperature,
-            self.embed_decoder,
-            len(previous),
-            previous_latent=previous_latent,
+            predicted[None], self.embed, self.lm_logits, temperature, previous_latent
         )
+
+    def model_config(self):
+        return dict(architecture="dv13",
+                    split_probability=self.split_probability, split_seed=self.split_seed)
 
     @torch.no_grad()
     def generate(self, prompt, max_new_bytes=96, temperature=0.0, max_blocks=32):
@@ -196,3 +192,7 @@ class CDBLT(nn.Module):
             weight = self.lm_head.weight[:, : features.size(-1)]
             return F.linear(features, weight.to(features.dtype)).float()
         return self.lm_head(features).float()
+
+
+# Preserve the established adapter/import name; DV13 is the only architecture.
+CDBLT = DV13

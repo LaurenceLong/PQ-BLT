@@ -4,6 +4,7 @@ import importlib
 import sys
 from functools import partial
 import torch
+from torch.nn import functional as F
 from fla.utils import tensor_cache
 from nanochat.common import COMPUTE_DTYPE
 from nanochat.gpt import norm, apply_rotary_emb
@@ -47,7 +48,8 @@ def install_vector_chunk_indices():
 
 
 def packet_costs(
-    self, predicted, packets, censored, previous, history_lengths, previous_latent=None
+    self, predicted, packets, censored, previous, history_lengths, previous_latent=None,
+    *, embed=None, lm_logits=None, embed_history=None
 ):
     device = predicted.device
     lengths, raw_targets, lengths_host = packet_tables(self, packets, device)
@@ -68,9 +70,9 @@ def packet_costs(
         targets,
         observed,
         observed_lengths,
-        self.embed,
-        self.lm_logits,
-        self.embed_decoder,
+        self.embed if embed is None else embed,
+        self.lm_logits if lm_logits is None else lm_logits,
+        self.embed_decoder if embed_history is None else embed_history,
         max(history_lengths),
         previous_latent=previous_latent,
     )
@@ -105,7 +107,8 @@ def packet_costs(
 
 
 def packed_main_forward(
-    trunk, latent, cu_seqlens=None, positions=None, max_length=None
+    trunk, latent, cu_seqlens=None, positions=None, max_length=None,
+    return_prefix_cache=False,
 ):
     if cu_seqlens is None:
         return trunk(latent)
@@ -120,6 +123,7 @@ def packed_main_forward(
     sin = trunk.sin[:, positions]
     backout_layer = trunk.config.n_layer // 2
     backout = None
+    prefix_cache = []
     for i, block in enumerate(trunk.transformer.h):
         x = trunk.resid_lambdas[i] * x + trunk.x0_lambdas[i] * x0
         a = block.attn
@@ -129,6 +133,9 @@ def packed_main_forward(
         v = a.c_v(source).view(len(x), a.n_kv_head, a.head_dim)
         q = norm(apply_rotary_emb(q, cos, sin)) * 1.2
         k = norm(apply_rotary_emb(k, cos, sin)) * 1.2
+        if return_prefix_cache:
+            # Live clean activations; auxiliary gradients use a Main-only VJP.
+            prefix_cache.append((k[0], v))
         left, right = trunk.window_sizes[i]
         window = (None if left < 0 else left, None if right < 0 else right)
         y = torch.ops.aten._flash_attention_forward.default(
@@ -151,6 +158,56 @@ def packed_main_forward(
             backout = x
     if backout is not None:
         x = x - trunk.backout_lambda.to(x.dtype) * backout
+    result = norm(x)
+    return (result, tuple(prefix_cache)) if return_prefix_cache else result
+
+
+def cached_main_forward(trunk, latent, previous_latent, positions, prefix_cache):
+    """Batch independent one-position forks over ONE shared original document.
+
+    Prefix K/V is reused once per layer, not copied/replayed for every query.
+    Other fragment queries are masked even though their K/V is batched.
+    """
+    x = norm(latent.to(COMPUTE_DTYPE))
+    previous = norm(previous_latent.to(COMPUTE_DTYPE))
+    gate = trunk.smear_lambda.to(x.dtype) * torch.sigmoid(trunk.smear_gate(x[:, :24]))
+    x = x + gate * previous
+    x0 = x
+    cos, sin = trunk.cos[:, positions], trunk.sin[:, positions]
+    backout_layer = trunk.config.n_layer // 2
+    backout = None
+    own = torch.eye(len(x), device=x.device, dtype=torch.bool)
+    key_positions = torch.arange(len(prefix_cache[0][0]), device=x.device)
+    for i, block in enumerate(trunk.transformer.h):
+        x = trunk.resid_lambdas[i] * x + trunk.x0_lambdas[i] * x0
+        a = block.attn
+        source = norm(x)
+        q = a.c_q(source).view(1, len(x), a.n_head, a.head_dim)
+        k = a.c_k(source).view(1, len(x), a.n_kv_head, a.head_dim)
+        v = a.c_v(source).view(len(x), a.n_kv_head, a.head_dim)
+        q = norm(apply_rotary_emb(q, cos, sin)) * 1.2
+        k = norm(apply_rotary_emb(k, cos, sin)) * 1.2
+        historical_k, historical_v = prefix_cache[i]
+        visible = key_positions[None, :] < positions[:, None]
+        left, _ = trunk.window_sizes[i]
+        if left >= 0:
+            visible = visible & (key_positions[None, :] >= positions[:, None] - left)
+        mask = torch.cat((visible, own), dim=1)
+        keys = torch.cat((historical_k, k[0]), dim=0)
+        values = torch.cat((historical_v, v), dim=0)
+        # Explicit ancestry/window mask. is_causal=False avoids a wrong
+        # rectangular-matrix alignment; True means permitted in SDPA masks.
+        y = F.scaled_dot_product_attention(
+            q.transpose(1, 2), keys.transpose(0, 1)[None],
+            values.transpose(0, 1)[None], attn_mask=mask[None, None],
+            dropout_p=0.0, is_causal=False,
+        )
+        x = x + a.c_proj(y[0].transpose(0, 1).contiguous().view(len(x), -1))
+        x = x + block.mlp(norm(x))
+        if i == backout_layer:
+            backout = x
+    if backout is not None:
+        x = x - trunk.backout_lambda.to(x.dtype) * backout
     return norm(x)
 
 
@@ -159,3 +216,7 @@ def install_aten(model):
     model.main_call = torch.compile(
         partial(packed_main_forward, model.main), dynamic=True
     )
+    if model.split_probability:
+        model.cached_main_call = torch.compile(
+            partial(cached_main_forward, model.main), dynamic=True
+        )

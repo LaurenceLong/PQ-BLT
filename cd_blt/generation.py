@@ -15,32 +15,15 @@ def finish_open_block(
 ):
     """Replay observed bytes through the depth state, then sample the suffix."""
     decoder = model.decoder
-    query_previous = previous[-1:] if decoder.wenc_history else previous
-    history_row = [
-        len(query_previous),
-        *query_previous,
-        *([0] * (MAX_BLOCK_BYTES - len(query_previous))),
-    ]
-    table = host_tensor([history_row], device=predicted.device, dtype=torch.long)
-    history = decoder.history_features(
-        table, model.embed, model.embed_decoder, len(query_previous)
-    )
-    history_lengths = table[:, 0] if decoder.token_history else None
-    if decoder.wenc_history:
-        previous_latent = unit_prediction(previous_latent)
+    previous_latent = unit_prediction(previous_latent)
     pending = unit_prediction(predicted[None])
-    if hasattr(decoder, "mix_pending"):
-        pending = decoder.mix_pending(pending, previous_latent)
-    current_memory = rms(pending) if decoder.fixed_current_kv else None
+    current_memory = rms(pending)
     prefix = pending[:, :0]
-    symbols, local_byte, first_free = [], None, None
+    symbols, first_free = [], None
     for position in range(decoder.decode_stages):
         stage = decoder.stages[position % len(decoder.stages)]
         state = torch.cat((prefix, pending), dim=-1)
-        context = decoder.query_context(history, local_byte, model.embed_decoder)
-        features = decoder.stage_features(
-            stage, state, context, history_lengths, previous_latent, current_memory
-        )
+        features = decoder.stage_features(stage, state, previous_latent, current_memory)
         if position < len(known_bytes):
             # These are observed prompt bytes, not predicted bytes or gold suffix.
             selected = host_tensor(
@@ -70,11 +53,9 @@ def finish_open_block(
         if token >= 256:
             return [token], "native", first_free
         symbols.append(token)
-        if decoder.local_byte_query:
-            local_byte = selected
-        if position + 1 < decoder.decode_stages and stage.compress is not None:
+        if position + 1 < decoder.decode_stages:
             prefix = torch.cat((prefix, model.embed(selected)), dim=-1)
-            pending = decoder.advance_pending(stage, pending)
+            pending = pending[:, 48:]
     return symbols, "cap16", first_free
 
 

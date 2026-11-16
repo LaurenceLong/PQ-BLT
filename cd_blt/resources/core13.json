@@ -1,5 +1,5 @@
 {
-  "protocol": "CD_BLT_ADAPTED_CORE13",
+  "protocol": "CALIBRATED_CORE22_CLASS_BALANCED_v1_CHOICE13_OPEN_TAIL",
   "official_source_commit": "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd",
   "included_task_labels": [
     "hellaswag_zeroshot",
@@ -34,6 +34,6 @@
     "mean_scored_native_block_joint_NLL_preserved",
     "native_greedy_equality_ignores_forced_known_bytes"
   ],
-  "model_kind": "CD-BLT",
+  "model_kind": "DV13 native BLT; original choice outcomes for calibrated aggregation",
   "max_per_task": 500
 }

@@ -15,14 +15,13 @@ def main():
     parser.add_argument("--max-blocks", type=int, default=128)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--token-mixing-layers", type=int)
     args = parser.parse_args()
     import torch
     from nanochat.common import compute_init
     from .checkpoint import load_checkpoint
 
     compute_init("cuda")
-    model, meta = load_checkpoint(args.checkpoint, args.token_mixing_layers)
+    model, meta = load_checkpoint(args.checkpoint)
     model.eval()
     prompt = (
         args.prompt.encode("utf8")
@@ -37,7 +36,6 @@ def main():
         json.dumps(
             {
                 "checkpoint": meta,
-                "token_mixing_layers": model.token_mixing_layers,
                 **result,
             },
             ensure_ascii=False,
