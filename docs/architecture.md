@@ -1,4 +1,8 @@
-# DV13 architecture
+# PQ-BLT architecture (DV13 / P3)
+
+PQ-BLT means Byte Latent Transformer with Progressive Query Construction.
+The current name replaces CD-BLT; historical experiments and releases keep
+their recorded names.
 
 Let U(x)=x/sqrt(mean(x²)+1e-6), computed in FP32 and cast back to the input
 dtype. R is gain-free last-axis RMS normalization with epsilon 1e-5. A byte
@@ -42,10 +46,16 @@ logits_j = shared_LM_head(yj)
 
 This is direct slice replacement; there is no learned shrinking projection
 or pre-prediction mixing layer. P and the six memory slots remain fixed
-throughout a block. Stage outputs do not modify the next stage's canvas.
+throughout a block. Stage outputs do not modify the next stage's query input.
 The sixteen stages have independent parameters; three feature queries within
 a stage share that stage's parameters. Different stages project the same
 fixed memory with different K/V weights.
+
+Progressive query construction refers to the growing observed-byte prefix and
+shrinking original prediction suffix in Sj. Query count stays at three feature
+tokens per stage; this is not recurrent refinement of the previous query.
+The full prediction remains readable through M, so the architecture does not
+claim that latent information is consumed or erased as bytes are emitted.
 
 Differential attention uses four 64-dimensional Q heads and two 64-dimensional
 K/V heads, with grouped-query attention. For each of the two adjacent head

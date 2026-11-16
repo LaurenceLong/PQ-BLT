@@ -1,4 +1,4 @@
-# Training and data
+# PQ-BLT training and data
 
 Set `NANOCHAT_BASE_DIR` to a data directory containing:
 
@@ -17,8 +17,8 @@ Nanochat's [tokenizer-training script](https://github.com/karpathy/nanochat/blob
 Use tokenizer assets appropriate to your corpus and retain their identity.
 
 The BPE tokenizer packs documents into native prediction-target batches. Those
-tokens are expanded back into bytes before CD-BLT segmentation and generation.
-BPE vocabulary size is therefore a packing setting, not CD-BLT output capacity.
+tokens are expanded back into bytes before PQ-BLT segmentation and generation.
+BPE vocabulary size is therefore a packing setting, not PQ-BLT output capacity.
 
 The default effective update contains 524,288 native packing targets, with
 2,048 targets per native row and two rows per logical group. Physical group

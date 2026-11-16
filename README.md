@@ -1,16 +1,29 @@
-# CD-BLT
+# PQ-BLT
 
-**Consumptive Decoding Byte Latent Transformer — DV13, version 13.2.1**
+**Byte Latent Transformer with Progressive Query Construction — DV13, version 13.2.1**
 
-CD-BLT is a byte-level language model with learned variable-length blocks,
+PQ-BLT is a byte-level language model with learned variable-length blocks,
 a Transformer over 768-dimensional block latents, and sixteen independent
 byte-decoding stages. Emitted 48-dimensional byte embeddings progressively
-replace slices of the predicted latent in a fixed 768-dimensional canvas.
+replace slices of the predicted latent in a fixed-width 768-dimensional query input.
 
 This version uses the P3 decoder: full-width residual SwiGLU, three feature
 queries, differential attention, learned fusion and a residual readout SwiGLU.
-The normalized next-block prediction directly supplies the canvas and current
+The normalized next-block prediction directly supplies the query input and current
 memory. Pre-prediction token mixing has been removed.
+
+At each byte position, the query input combines the growing known-byte prefix
+with the untouched suffix of the original predicted latent. The complete
+prediction remains available in fixed block-level memory. Progressive refers
+to query construction across byte positions, not increasing query/head counts
+or recurrent refinement of the previous attention output.
+
+The project was renamed from CD-BLT to PQ-BLT on 2026-11-16. Historical
+experiments, releases and tags retain their original names. The distribution
+name `cd-blt`, Python namespace `cd_blt`, checkpoint identifiers and existing
+commands remain unchanged for compatibility. This is a naming change only.
+
+Repository: [LaurenceLong/PQ-BLT](https://github.com/LaurenceLong/PQ-BLT).
 
 | Component | Configuration |
 | --- | --- |

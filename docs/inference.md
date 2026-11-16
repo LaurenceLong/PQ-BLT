@@ -1,4 +1,4 @@
-# Inference with an open prompt tail
+# PQ-BLT inference with an open prompt tail
 
 A supplied prompt can end inside a learned block. Encoding that fragment as a
 completed block would ask Main to predict the following block too early.
