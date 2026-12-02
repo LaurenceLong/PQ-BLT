@@ -16,9 +16,9 @@ run its help to choose the shard count. Tokenizer preparation is provided by
 Nanochat's [tokenizer-training script](https://github.com/karpathy/nanochat/blob/92d63d4e8bb4df75c3b71618f31ddde2378b2bcd/scripts/tok_train.py).
 Use tokenizer assets appropriate to your corpus and retain their identity.
 
-The BPE tokenizer packs documents into native prediction-target batches. Those
-tokens are expanded back into bytes before PQ-BLT segmentation and generation.
-BPE vocabulary size is therefore a packing setting, not PQ-BLT output capacity.
+The BPE tokenizer packs documents into native prediction-target batches.
+The runner expands tokens back into bytes and retains token endpoints as
+segmenter anchors. The same tokenizer is needed for prompt segmentation.
 
 The default effective update contains 524,288 native packing targets, with
 2,048 targets per native row and two rows per logical group. Physical group
@@ -26,8 +26,9 @@ merge defaults to two. Changing tokenizer or packing exposure changes the data
 seen per optimizer step even if the displayed step number stays the same.
 
 The runner uses AdamW and Muon parameter groups, a warmup/flat/warmdown schedule,
-discounted boundary credit with gamma 0.99, a call price of 0.2 nats and a
-feedback target of 0.14286146479880446 Main calls per payload byte. The schedule
+discounted boundary credit with gamma 0.99, a fixed call price of 0.2 nat,
+and a feedback target of 0.21 Main positions per payload byte. Initial beta
+is 60, clipped to [0, 512], with the 4/12/36 adaptive gain ladder. The schedule
 horizon is set separately from the stopping update:
 
 ```bash
@@ -36,13 +37,12 @@ python -m pq_blt.train --output runs/train \
   --total-packing-targets 524288 --physical-group-merge 2
 ```
 
-Outputs include JSON metrics, validation records, generated continuations and
-trusted PyTorch training checkpoints. Checkpoints contain model configuration,
-optimizer state, RNG state and consumed data-order information.
+Outputs include JSON metrics, validation records and resumable PyTorch
+checkpoints. Checkpoints contain model configuration, beta and gain-controller
+state, optimizer state, RNG state and consumed data-order information.
 
 For continuation, pass `--resume /path/to/training-state.pt` and retain data,
-tokenizer and grouping identities. Omitted SPLIT2 settings inherit the checkpoint;
-`--split-probability 0` explicitly disables it. The runner restores strict model
+tokenizer and grouping identities. The runner restores strict model
 and optimizer state, replays consumed native rows, checks their order hash and
 restores RNG state. Replay can take time before the opening record appears.
 
@@ -69,16 +69,20 @@ and inherited on later resume, including a pause after the first 1,000 new
 updates; do not restart the clock again at that pause.
 
 Without an explicit origin, fresh runs start at zero and resumes inherit the
-saved origin. Stopping update and schedule
-horizon remain distinct. `--hold-terminal-optimizer` is a separate opt-in
-fixed-terminal recipe; it does not repeat the original training schedule.
-`--skip-generation` omits endpoint sample generation at an intermediate stop;
-it does not suppress validation or checkpoint saving. CORE evaluation is a
-separate serial GPU workload, not an automatic action of the training command.
+saved origin. The runner validates at requested evaluation and checkpoint
+steps, then validates and saves the terminal checkpoint. Run continuation and
+CORE evaluation separately.
 
-Optional `--split2` enables isolated auxiliary training at probability 0.02;
-`--split-probability P` selects another value. `--pinned-metadata` is an explicit,
-default-off cost experiment, not an adopted performance improvement.
+Use `--init-from` for a new corpus and a fresh schedule. It loads model
+weights and learned beta, starts a new optimizer and controller window, and
+starts reading the new corpus from the beginning.
+
+By default, the guide uses the packing tokenizer. To supply an independent
+guide for a new run or generation, set `PQBLT_GUIDE_TOKENIZER_DIR` to a
+directory containing a trusted `tokenizer.pkl` with a tiktoken encoding.
+Only byte endpoints feed the segmenter. Packing continues to use the
+tokenizer and token byte table under `NANOCHAT_BASE_DIR`. Exact resume
+requires both tokenizer fingerprints to match the checkpoint.
 
 The implementation constructs the model on CUDA. Dataset preparation, model
 execution and kernel compilation should use an appropriately provisioned

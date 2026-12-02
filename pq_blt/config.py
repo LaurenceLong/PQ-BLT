@@ -17,9 +17,3 @@ LATENT_WIDTH = 768
 # Fixed discounted policy and call-rate recipe.
 
 POLICY_DISCOUNT_GAMMA = 0.99
-
-TARGET_MAIN_RATE = 0.14286146479880446
-
-RATE_BIAS_GAIN = 1.0
-
-DECODER_DEPTH = 16

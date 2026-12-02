@@ -14,7 +14,7 @@ from nanochat.gpt import Linear
 
 from fla.ops.generalized_delta_rule.dplr import chunk_dplr_delta_rule
 
-from .config import LM_VOCAB, MAX_BLOCK_BYTES, DECODER_DEPTH
+from .config import MAX_BLOCK_BYTES
 
 from .initialization import advance_uniform, seeded
 

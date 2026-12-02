@@ -1,6 +1,5 @@
 """PQ-BLT: Byte Latent Transformer with Progressive Query Construction."""
 
-import random
 from types import MethodType
 import torch
 from torch import nn
@@ -17,20 +16,21 @@ from .losses import forward_documents
 from .optimizer import setup_optimizer, extra_optimizer_groups as baseline_extra_groups
 from .runtime import install_aten, install_vector_chunk_indices
 from .decoder import DepthByteDecoder
-from .settings import SPLIT2_PROBABILITY, SPLIT2_SEED
+from .settings import GUIDED_INITIAL_BETA, MODEL_PRESET
+from .p3_d_head import DContentHead
 
 
 class PQBLT(nn.Module):
     architecture_name = "pq-blt"
     architecture_alias = "PQ-BLT"
-    implementation_revision = "13.2.0"
+    implementation_revision = "15.0.0"
     open_last_block_inference = True
     packed_training_loss = depth_decoder = previous_block_in_kv = True
     previous_prediction_in_kv = encoder_reads_host_lengths = False
-    boundary_feature_names = ("RMS_GDN_state_256", "next_symbol_entropy_bits")
-    boundary_policy_kind = "window"
-    boundary_audit_rule = "offline_window_argmax"
-    boundary_action_space = "categorical_lengths_up_to_16"
+    boundary_feature_names = ("RMS_GDN_state_256", "next_symbol_entropy_bits", "previous_15_entropy_bits")
+    boundary_policy_kind = "bpe_guided_linear"
+    boundary_audit_rule = "bpe_guided_linear_greedy_all_lengths"
+    boundary_action_space = "all_legal_lengths"
     rate_bias_direction = -1.0
     training_alignment_weight = 0.25
     decoder_memory_readout = "three_current_state_queries_fixed_previous_and_prediction_kv"
@@ -41,17 +41,14 @@ class PQBLT(nn.Module):
     encoder_name = "fixed_identity_plus_swiglu768_residual"
     setup_optimizer = setup_optimizer
 
-    def __init__(self, split_probability=SPLIT2_PROBABILITY, split_seed=SPLIT2_SEED):
+    def __init__(self):
         super().__init__()
-        if not 0.0 <= split_probability <= 1.0:
-            raise ValueError("split_probability must be between 0 and 1")
-        self.split_probability, self.split_seed = split_probability, split_seed
-        self.split_rng = random.Random(split_seed)
-        self.split_group_metrics = {}
         with seeded(42):
             self.main = NanoChatLatentTrunk()
         with seeded(20261122):
             self.segmenter = SwiGLUWindowSegmenter(CausalGDNStack(256))
+        with seeded(42):
+            self.segmenter.boundary_head = DContentHead(self.segmenter.boundary_head)
         with seeded(20261104):
             self.encoder = BlockEncoder()
         with seeded(2026110901):
@@ -68,7 +65,7 @@ class PQBLT(nn.Module):
             self.shared_byte_projection = Linear(48, 256, bias=False)
             initialize_linear(self.shared_byte_projection)
         self.boundary_call_cost = 0.2
-        self.register_buffer("boundary_rate_bias", torch.tensor(0.0))
+        self.register_buffer("boundary_rate_bias", torch.tensor(GUIDED_INITIAL_BETA))
         self.cuda()
         import torch._functorch.config as compiler_config
         import torch.compiler.config as cache_config
@@ -98,15 +95,6 @@ class PQBLT(nn.Module):
             progressive_swiglu_hidden=768,
             decoder_post_swiglu=True,
             stage_weight_sharing=False,
-            split_probability=split_probability,
-            split_seed=split_seed,
-            split_policy_credit="clean_path_only_auxiliary_gradient_isolated",
-            split_auxiliary="clean_prefix_plus_fragment1_predict_fragment2",
-            split_auxiliary_weight=1.0,
-            split_sampling_unit="original_document_slice_bernoulli_clean_plus_aux",
-            split_auxiliary_execution="live_clean_layer_KV_reuse_512query_chunks_Mainonly_prefixVJP_one_update",
-            split_auxiliary_attention="shared_prefix_SDPA_explicit_ancestry_window_plus_own_query_only",
-            split_auxiliary_shared_parameters="detached_embedding_projection_lmhead",
         )
         install_aten(self)
         self.forward_documents = MethodType(forward_documents, self)
@@ -128,8 +116,7 @@ class PQBLT(nn.Module):
         )
 
     def model_config(self):
-        return dict(architecture="pq-blt",
-                    split_probability=self.split_probability, split_seed=self.split_seed)
+        return dict(architecture=self.architecture_name, preset=MODEL_PRESET)
 
     @torch.no_grad()
     def generate(self, prompt, max_new_bytes=96, temperature=0.0, max_blocks=32):
@@ -153,9 +140,11 @@ class PQBLT(nn.Module):
     def boundary_coefficients(self):
         head = self.segmenter.boundary_head
         return dict(
-            boundary_swiglu_output_l2=float(head.output.weight.detach().norm()),
+            boundary_bottleneck_l2=float(head.bottleneck.weight.detach().norm()),
             boundary_swiglu_gate_l2=float(head.gate.weight.detach().norm()),
-            boundary_linear_entropy_weight=float(head.linear.weight[0, -1].detach()),
+            boundary_swiglu_value_l2=float(head.value.weight.detach().norm()),
+            boundary_linear_entropy_weight=float(head.linear.weight[0, 256].detach()),
+            boundary_interaction_key_l2=float(head.key.weight.detach().norm()),
         )
 
     def extra_optimizer_groups(self, scalar_lr):

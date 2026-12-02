@@ -1,6 +1,6 @@
 # PQ-BLT
 
-**Byte Latent Transformer with Progressive Query Construction — P3 decoder, version 14.0.0**
+**Byte Latent Transformer with Progressive Query Construction — BPE Guided D12, version 15.0.0**
 
 PQ-BLT is a byte-level language model with learned variable-length blocks,
 a Transformer over 768-dimensional block latents, and sixteen independent
@@ -18,12 +18,10 @@ prediction remains available in fixed block-level memory. Progressive refers
 to query construction across byte positions, not increasing query/head counts
 or recurrent refinement of the previous attention output.
 
-The project was renamed from CD-BLT to PQ-BLT on 2026-11-16. Version 14.0.0
-completes the clean-forward migration: distribution `pq-blt`, Python namespace
-`pq_blt`, model class `pq_blt.model.PQBLT`, and checkpoint architecture `pq-blt`.
-There are no legacy namespace/class aliases or checkpoint-format adapters.
-Historical experiments, releases and tags retain their original names; use
-their original source to reproduce them. The model equations are unchanged.
+The default model combines BPE Guided Linear segmentation, the original
+NanoChat D12 latent trunk and the P3 decoder. The segmenter uses BPE boundaries
+as score anchors over all legal block lengths. The decoder predicts bytes and
+native control symbols, including EOB, through its shared output head.
 
 Repository: [LaurenceLong/PQ-BLT](https://github.com/LaurenceLong/PQ-BLT).
 
@@ -31,17 +29,55 @@ Repository: [LaurenceLong/PQ-BLT](https://github.com/LaurenceLong/PQ-BLT).
 | --- | --- |
 | Vocabulary | 256 bytes, nine native controls, separate EOB output |
 | Byte embedding | Shared 48-dimensional lookup |
-| Segmenter | Four causal GDN layers, width 256; learned lengths 1–16 |
+| Segmenter | Four causal GDN layers, width 256; BPE Guided Linear on lengths 1–16 |
 | Block encoder | Zero-padded 16×48 concatenation, identity + residual SwiGLU |
-| Latent Transformer | 12 layers, width 768, six 128-dimensional heads, SSSL windows |
+| Main | Original NanoChat D12 latent trunk, width 768, six 128-dimensional heads, SSSL windows |
 | Prediction | Learned 768×768 map, identity initialized |
 | Decoder | 16 stages; three 256-dimensional feature queries per stage |
 | Memory | Previous complete block's three slots + predicted block's three slots |
 | Alignment | 0.25 × byte-weighted, unit-RMS prediction MSE; target detached |
-| Optional SPLIT2 | Isolated auxiliary training; disabled by default |
 
 See [architecture](docs/architecture.md), [training](docs/training.md),
 [inference](docs/inference.md) and [evaluation](docs/evaluation.md).
+
+## Component ablations and research priorities
+
+The counts below cover the reviewed ablation rounds summarized here. Each
+distinct comparison theme counts once. Its intermediate checkpoints,
+continuations and repeated runs share that count.
+
+| Component | Rounds | Evaluated changes |
+| --- | ---: | --- |
+| Segmenter | 7 | BPE boundary supervision, fold-reward supervision, fixed BPE substitution, linear BPE guidance, beta EMA, call-rate feedback, dual-price feedback |
+| Wenc | 5 | SwiGLU encoder, causal attention without positional encoding, encoder depth, learned versus fixed skip and direct concatenation, explicit EOB markers |
+| Wpred | 3 | Fixed identity, residual SwiGLU, concatenated prediction inputs |
+| Decoder | 6 | Previous-block query input, explicit length scalar, post-read SwiGLU placement, progressive three-query readout, length-byte versus EOB stopping, width 256 versus 384 |
+
+The tested component variants showed trade-offs. We retain these four
+components in the default and prioritize Main capacity and architecture,
+and the amount of training data, for the next experiments.
+
+## FULL2520 research results
+
+| Model | Complete BPB ↓ | Byte BPB ↓ | Latent MSE ↓ | Calibrated CORE22 ↑ | Main positions/byte |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BPE Raw NanoChat D12 | 0.869468 | 0.868891 | — | 0.151571 (BPE) | 0.208239 BPE tokens/byte |
+| PQ-BLT Native D | 0.944293 | 0.941845 | 0.255953 | 0.096596 (BLT) | 0.169341 |
+| PQ-BLT D, fixed BPE boundaries | 0.934051 | 0.887225 | 0.265735 | 0.118253 (BLT) | 0.208410 |
+| **PQ-BLT BPE Guided D12** | **0.948734** | **0.904689** | **0.316907** | **0.120165 (BLT)** | **0.206897** |
+
+These are single-seed research results at 2,520 standard updates. Guided
+had the best CORE22 of the PQ-BLT rows in this comparison and trailed BPE
+Raw on BPB and CORE22. CORE22 uses all 22 calibrated tasks under each
+model's native interface. See [evaluation](docs/evaluation.md) for the
+metrics and protocol.
+
+## Continued training and tokenizer changes
+
+PQ-BLT encodes and predicts bytes and native control symbols. The BPE guide
+supplies boundary positions. Use `--init-from` to load the model weights and
+learned beta on a new corpus with a fresh optimizer and schedule. Exact
+resume restores the original data stream and optimizer.
 
 ## Install
 
@@ -67,10 +103,10 @@ python -m pq_blt.generate --checkpoint /path/to/checkpoint.pt \
 
 The final prompt block is reopened and its known bytes replayed before its
 unknown suffix is generated. Output JSON includes raw bytes, display text and
-stopping information. Weights, tokenizer assets and datasets are not included.
-Load only trusted PyTorch checkpoints. Current checkpoints must carry
-`model_config.architecture="pq-blt"`; historical checkpoints require their
-original release. Bare state dictionaries are not a supported checkpoint format.
+stopping information. Point `NANOCHAT_BASE_DIR` at the NanoChat BPE tokenizer
+used for training. Download or prepare the tokenizer and data separately.
+Load trusted PyTorch checkpoints with `model_config.architecture="pq-blt"`
+and `model_config.preset="bpe-guided-d12"`.
 
 ## Train and evaluate
 
@@ -83,12 +119,11 @@ python -m pq_blt.evaluate_core --checkpoint /path/to/checkpoint.pt \
   --output runs/core13
 ```
 
-Training uses Nanochat-compatible Parquet data and a tokenizer for packing;
-the model's output remains bytes and native controls. Optional `--split2`
-enables isolated auxiliary training at probability 0.02. See the training
-guide for `--schedule-origin` when repeating a complete schedule from an
-existing PQ-BLT checkpoint. The continuation schedule clock retains the
-previously implemented fix; the P3 model equations are unchanged.
+Training uses NanoChat-compatible Parquet data and the tokenizer for packing
+and BPE boundary anchors. The default target is 0.21 actual Main positions
+per payload byte, with initial beta 60 and a fixed call price of 0.2 nat.
+See the training guide for `--schedule-origin` when repeating a complete
+schedule from an existing Guided D12 checkpoint.
 
 The packaged evaluator runs the **13 choice-task component** through pinned
 official CORE task code. Its historical aggregate is Adapted CORE13, not full

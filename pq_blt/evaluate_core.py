@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import random
-import sys
 import time
 from types import SimpleNamespace
 
@@ -24,7 +23,6 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-per-task", type=int, default=500)
     args = parser.parse_args()
-    source = Path(__file__).resolve().parents[1]
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     cfg = json.loads(
@@ -174,6 +172,7 @@ def main():
             model_kind=cfg["model_kind"],
             checkpoint_step=step,
             checkpoint_sha256=cfg["checkpoint_sha256"],
+            guide_tokenizer_sha256=metadata["guide_tokenizer_sha256"],
             parameters=sum(p.numel() for p in model.parameters()),
             optimizer_updates=0,
             max_per_task=cfg["max_per_task"],

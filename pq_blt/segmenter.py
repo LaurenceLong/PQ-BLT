@@ -16,6 +16,8 @@ from torch import nn
 from .host import host_tensor
 from .layers import rms
 from .config import BOS, BASE_VOCAB
+from .p3_d_head import D_TRAIN_TEMPERATURE, candidate_content
+from .p3_bpe_guided import linear_reward
 from .initialization import seeded
 import torch.nn.functional as F
 
@@ -45,11 +47,6 @@ class SwiGLUEndpointScorer(nn.Module):
             self.output.weight.zero_()
             self.linear.weight.zero_()
             self.linear.weight[0, -1] = 1.0
-
-    def forward(self, features):
-        score = self.output(F.silu(self.gate(features)) * self.value(features))
-        score = score + self.linear(features)
-        return score
 
 
 class SwiGLUWindowSegmenter(nn.Module):
@@ -123,16 +120,17 @@ def install_window_segmenter(model):
         features = features.detach()
         # Score each byte once, then gather its scalar for overlapping windows.
         # Do not materialize a separate feature tensor for every candidate end.
-        content_score = self.segmenter.boundary_head(features).flatten()
-        logits = content_score[end.clamp_max(len(raw) - 1)]
-        candidate_length = (relative / self.max_block_bytes).expand_as(logits)
-        logits = logits + self.boundary_rate_bias * candidate_length
-        logp = logits.masked_fill(~valid, -torch.inf).log_softmax(-1)
+        content = candidate_content(self, features, offsets, end.clamp_max(len(raw) - 1))
+        safe_end = torch.minimum(end, doc_end[:, None] - 1)
+        reward = linear_reward([p for p, _ in docs], offsets, safe_end)
+        logits = (content + self.boundary_rate_bias * reward).masked_fill(~valid, -torch.inf)
+        temperature = D_TRAIN_TEMPERATURE if sample else 1.0
+        logp = (logits / temperature).log_softmax(-1)
         probability = logp.exp()
         actions = (
             torch.multinomial(probability, 1).squeeze(1)
             if sample
-            else logits.masked_fill(~valid, -torch.inf).argmax(-1)
+            else logits.argmax(-1)
         )
         choices = actions.detach().tolist()
         action_entropy = -(probability * torch.where(valid, logp, 0.0)).sum(-1)
@@ -161,33 +159,6 @@ def install_window_segmenter(model):
                 )
             )
             layouts.append(spans)
-        totals = getattr(self, "position_entropy_totals", None)
-        observe_entropy = getattr(self, "observe_position_entropy", None)
-        if totals is not None or observe_entropy is not None:
-            sources, positions = [], []
-            previous_lengths = []
-            block_lengths = []
-            for offset, spans in zip(offsets, layouts):
-                previous_length = 0
-                for left, right in spans:
-                    first = max(1, left)
-                    sources.extend(range(offset + first - 1, offset + right - 1))
-                    positions.extend(range(first - left, right - left))
-                    if observe_entropy is not None:
-                        previous_lengths.extend([previous_length] * (right - first))
-                        block_lengths.extend([right - left] * (right - first))
-                        previous_length = right - left
-            source, position = host_tensor(
-                [sources, positions], device=entropy.device, dtype=torch.long
-            )
-            values = entropy.detach()[source].double() / math.log(2)
-            if totals is not None:
-                totals[0].index_add_(0, position, values)
-                totals[1].index_add_(0, position, torch.ones_like(values))
-            if observe_entropy is not None:
-                observe_entropy(
-                    position, values, previous_lengths, raw[source], block_lengths
-                )
         means = [v.mean() for v in entropy.split(lengths)]
         return layouts, means, records, nll, count, reference.split(lengths)
 
@@ -205,22 +176,10 @@ def install_window_segmenter(model):
         )
         self.boundary_records, self.boundary_reference_costs = records, reference
         self.segmenter_lm_nats, self.segmenter_lm_targets = nll, count
-        # The full primary path remains clean, including policy credit and
-        # the rate-controller observations. Auxiliary forks are added only
-        # after the original clean objective has been computed.
-        self.split_group_metrics = dict(
-                split_original_blocks=sum(map(len, layouts)),
-                split_eligible_blocks=sum(
-                    right-left >= 2 for spans in layouts for left, right in spans
-                ) if self.training and self.split_probability else 0,
-                split_added_blocks=0,
-                split_original_documents=len(layouts),
-                split_selected_documents=0,
-                split_augmented_documents=0,
-        )
         ready.extend(zip(layouts, means))
         try:
-            return original_forward(docs, *args, **kwargs)
+            objective, metrics = original_forward(docs, *args, **kwargs)
+            return objective, metrics
         finally:
             ready.clear()
             self.history_layout_raw = None

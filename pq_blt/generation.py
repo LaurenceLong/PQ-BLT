@@ -4,7 +4,7 @@ import torch
 
 from nanochat.common import COMPUTE_DTYPE
 from nanochat.engine import KVCache
-from .config import BOS, EOB, MAX_BLOCK_BYTES, NATIVE_NAMES, STOP_IDS
+from .config import BOS, EOB, NATIVE_NAMES, STOP_IDS
 from .host import host_tensor
 from .layers import rms, unit_prediction
 

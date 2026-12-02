@@ -2,13 +2,8 @@
 
 import torch
 
-import torch.nn.functional as F
-
-from .config import BASE_VOCAB, BOS, EOB, LM_VOCAB
-
+from .config import BOS
 from .host import host_tensor
-
-from .layers import rms
 
 
 def previous_block_history(model, packets, input_rows, input_indices):

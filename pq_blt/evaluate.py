@@ -23,7 +23,7 @@ def main():
     from nanochat.tokenizer import get_tokenizer, get_token_bytes
     from nanochat.dataloader import tokenizing_distributed_data_loader_with_state_bos_bestfit
     from .checkpoint import load_checkpoint
-    from .data import document_slices
+    from .native_bpe_boundaries import document_slices
     from .train import add, summary
 
     began = time.time()
@@ -46,6 +46,7 @@ def main():
         documents.extend(document_slices(x, y, table, tokenizer.get_bos_token_id()))
     provenance = dict(pid=os.getpid(), checkpoint=str(args.checkpoint),
                       checkpoint_step=metadata["step"], model_config=model.model_config(),
+                      guide_tokenizer_sha256=metadata["guide_tokenizer_sha256"],
                       optimizer_updates=0, validation_packing_rows=16,
                       validation_documents=len(documents), val_token_sha256=digest.hexdigest(),
                       alignment_metric="FP32 unit-RMS prediction MSE; complete ordinary byte weighting")

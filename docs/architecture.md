@@ -13,9 +13,12 @@ embedding E has width 48; each ordinary block contains at most 16 bytes.
 The encoder concatenates sixteen ordered, zero-padded byte embeddings into
 768 dimensions and applies identity plus a residual SwiGLU. Padding is masked
 after lookup, so byte zero differs from an absent byte. A four-layer causal
-GDN segmenter, width 256, uses normalized state and next-symbol entropy to
-choose lengths 1–16. Its endpoint scorer combines a linear map and SwiGLU.
-Training samples boundaries; prompt segmentation uses deterministic selection.
+GDN segmenter, width 256, constructs 272-dimensional detached features from
+state and the latest 16 entropy values. A 64-dimensional bottleneck with a
+SwiGLU residual and a start–endpoint query/key interaction supplies content
+score C. The final score is C + beta times a linear BPE reward, with BPE
+endpoint knots 1/k. Every legal length from 1 to 16 is scored. Training
+samples the temperature-4 softmax and prompt segmentation takes the argmax.
 
 Main consumes completed blocks with a 12-layer, width-768 Nanochat trunk,
 six 128-dimensional heads, SSSL attention windows and rotary positions.
@@ -87,11 +90,3 @@ detached. Prediction and generative history routes train Main/Wpred and the
 historical encoder; generative memory gradients can reach the previous-block
 encoder. Policy features and advantages retain their explicit detach boundaries.
 BPB excludes alignment, segmenter and policy terms.
-
-Optional SPLIT2 adds independent fragments u||v from selected clean documents.
-Each v reads detached original pre-block history and stopgrad(Wenc(u)); targets
-Wenc(v) are detached. Auxiliary suffix NLL and 0.25 alignment use original B
-as denominator. Auxiliary gradients reach Main, Wpred and private decoder
-parameters; encoder, segmenter, shared embedding/projection and output head
-are shielded. Forks do not consume other forks; no auxiliary policy credit or
-rate-controller observation is added. Default probability is zero.

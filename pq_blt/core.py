@@ -6,6 +6,9 @@ These are declared model-interface adaptations, not official-equivalent CORE.
 """
 
 import math
+
+from .p3_d_head import candidate_content
+from .p3_bpe_guided import linear_reward
 import torch
 from pq_blt.config import BASE_VOCAB, BOS, EOB
 from pq_blt.layers import rms
@@ -151,22 +154,19 @@ class NativeEOBBackend:
             features = torch.cat(
                 (rms(states).float(), entropy[:, None] / math.log(2)), 1
             )
-            score = self.model.segmenter.boundary_head(features).flatten()
+            positions = torch.arange(len(raw), device=features.device)
+            ages = torch.arange(self.model.max_block_bytes, device=features.device)
+            endpoints = (positions[:, None] + ages).clamp_max(len(raw) - 1)
+            score = candidate_content(self.model, features, [0, len(raw)], endpoints)
+            guided_reward = linear_reward([raw], [0, len(raw)], endpoints)
             first = True
             while cursor < len(raw):
                 count = min(self.model.max_block_bytes, len(raw) - cursor)
-                relative = (
-                    torch.arange(1, count + 1, device=score.device)
-                    / self.model.max_block_bytes
-                )
-                logits = (
-                    score[cursor : cursor + count]
-                    + self.model.boundary_rate_bias * relative
-                )
-                if first and known:
-                    logits = logits.masked_fill(
-                        torch.arange(count, device=score.device) < known - 1, -torch.inf
-                    )
+                lengths = torch.arange(1, count + 1, device=score.device)
+                valid = lengths >= (known if first else 1)
+                content = score[cursor, :count]
+                reward = guided_reward[cursor, :count]
+                logits = (content + self.model.boundary_rate_bias * reward).masked_fill(~valid, -torch.inf)
                 end = cursor + int(logits.argmax()) + 1
                 packets.append(tuple(raw[cursor:end]))
                 cursor = end
