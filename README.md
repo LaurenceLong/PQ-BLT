@@ -62,15 +62,14 @@ and the amount of training data, for the next experiments.
 | Model | Complete BPB ↓ | Byte BPB ↓ | Latent MSE ↓ | Calibrated CORE22 ↑ | Main positions/byte |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | BPE Raw NanoChat D12 | 0.869468 | 0.868891 | — | 0.151571 (BPE) | 0.208239 BPE tokens/byte |
-| PQ-BLT Native D | 0.944293 | 0.941845 | 0.255953 | 0.096596 (BLT) | 0.169341 |
-| PQ-BLT D, fixed BPE boundaries | 0.934051 | 0.887225 | 0.265735 | 0.118253 (BLT) | 0.208410 |
+| PQ-BLT with BPE tokenizer boundaries | 0.934051 | 0.887225 | 0.265735 | 0.118253 (BLT) | 0.208410 |
 | **PQ-BLT BPE Guided D12** | **0.948734** | **0.904689** | **0.316907** | **0.120165 (BLT)** | **0.206897** |
 
-These are single-seed research results at 2,520 standard updates. Guided
-had the best CORE22 of the PQ-BLT rows in this comparison and trailed BPE
-Raw on BPB and CORE22. CORE22 uses all 22 calibrated tasks under each
-model's native interface. See [evaluation](docs/evaluation.md) for the
-metrics and protocol.
+These are single-seed research results at 2,520 standard updates. The
+fixed-boundary baseline uses the BPE tokenizer's token boundaries directly,
+splitting tokens longer than 16 bytes to fit the block cap. CORE22 uses all
+22 calibrated tasks under each model's native interface. See
+[evaluation](docs/evaluation.md) for the metrics and protocol.
 
 ## Continued training and tokenizer changes
 
