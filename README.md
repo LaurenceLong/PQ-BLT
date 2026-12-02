@@ -59,11 +59,11 @@ and the amount of training data, for the next experiments.
 
 ## FULL2520 research results
 
-| Model | Complete BPB ↓ | Byte BPB ↓ | Latent MSE ↓ | Calibrated CORE22 ↑ | Main positions/byte |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| BPE Raw NanoChat D12 | 0.869468 | 0.868891 | — | 0.151571 (BPE) | 0.208239 BPE tokens/byte |
-| PQ-BLT with BPE tokenizer boundaries | 0.934051 | 0.887225 | 0.265735 | 0.118253 (BLT) | 0.208410 |
-| **PQ-BLT BPE Guided D12** | **0.948734** | **0.904689** | **0.316907** | **0.120165 (BLT)** | **0.206897** |
+| Model | Complete BPB ↓ | Byte BPB ↓ | EOB BPB ↓ | Latent MSE ↓ | Calibrated CORE22 ↑ | Main positions/byte |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| BPE Raw NanoChat D12 | 0.869468 | 0.868891 | — | — | 0.151571 (BPE) | 0.208239 BPE tokens/byte |
+| PQ-BLT with BPE tokenizer boundaries | 0.934051 | 0.887225 | 0.046273 | 0.265735 | 0.118253 (BLT) | 0.208410 |
+| **PQ-BLT BPE Guided D12** | **0.948734** | **0.904689** | **0.043440** | **0.316907** | **0.120165 (BLT)** | **0.206897** |
 
 These are single-seed research results at 2,520 standard updates. The
 fixed-boundary baseline uses the BPE tokenizer's token boundaries directly,
