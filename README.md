@@ -43,7 +43,7 @@ See [architecture](docs/architecture.md), [training](docs/training.md),
 ## Core formulas
 
 Here $R$ is the gain-free RMS normalization used inside the Decoder,
-$U(x)=x/\sqrt{\operatorname{mean}(x^2)+10^{-6}}$ is unit-RMS latent normalization,
+$U(x)=x/\sqrt{\mathrm{mean}(x^2)+10^{-6}}$ is unit-RMS latent normalization,
 and $E(b)\in\mathbb{R}^{48}$ is the shared byte embedding.
 
 ### Segmenter
@@ -58,7 +58,7 @@ features with gradients stopped.
 ```math
 \begin{aligned}
 u_e &= B f_e \in \mathbb{R}^{64},\\
-C_s(L) &= w^\top\!\left[f_e+\operatorname{SiLU}(W_g u_e+b_g)\odot W_v u_e\right]
+C_s(L) &= w^\top\left[f_e+\mathrm{SiLU}(W_g u_e+b_g)\odot W_v u_e\right]
          + \frac{q_{s-1}^{\top} k_e}{\sqrt{64}},\\
 S_s(L) &= C_s(L)+\beta\,\rho_s(L).
 \end{aligned}
@@ -71,21 +71,24 @@ $L_k$ is the distance to the $k$-th BPE end from $s$. Before the first
 anchor, the reward rises from zero at length 1 to one at that anchor.
 If the first anchor is at length 1, its reward is one there. A BPE anchor
 beyond the 16-byte cap still sets the slope inside the candidate window.
-Training samples $\operatorname{softmax}(S_s/4)$. Validation and prompt
+Training samples $\mathrm{softmax}(S_s/4)$. Validation and prompt
 segmentation take the argmax. The default rate controller starts
 $\beta$ at 60 and targets 0.21 Main positions per payload byte.
 
-### Wenc and Wpred
+### Wenc
 
 For completed block $j$, concatenate its ordered byte embeddings and
 pad with zero vectors to 16 slots. This gives $x_j\in\mathbb{R}^{768}$.
 
 ```math
-\begin{aligned}
-z_j &= W_{\mathrm{enc}}(x_j)
-     = x_j+W_o\!\left[\operatorname{SiLU}(W_a x_j)\odot W_b x_j\right],\\
-\hat z_{j+1} &= W_{\mathrm{pred}}\,\operatorname{Main}(z_{\le j})_j .
-\end{aligned}
+z_j = W_{\mathrm{enc}}(x_j)
+    = x_j+W_o\left[\mathrm{SiLU}(W_a x_j)\odot W_b x_j\right].
+```
+
+### Wpred
+
+```math
+\hat z_{j+1} = W_{\mathrm{pred}}\,\mathrm{Main}(z_{\le j})_j .
 ```
 
 $W_{\mathrm{pred}}$ is a learned, identity-initialized $768\times768$ map.
@@ -104,12 +107,12 @@ from $R(P)$.
 ```math
 \begin{aligned}
 S_t &= [E(b_0);\ldots;E(b_{t-1});P_{48t:}] \in \mathbb{R}^{768},\\
-Q_t &= \operatorname{reshape}_{3\times256}
-       \!\left(R\!\left(S_t+\operatorname{SwiGLU}_{q,t}(R(S_t))\right)\right),\\
-v_t &= W_{\mathrm{merge},t}\operatorname{flatten}
-       \!\left(Q_t+\operatorname{DiffAttn}_t(Q_t,M)\right),\\
-\operatorname{logits}_t
-    &= W_{\mathrm{LM}}R\!\left(v_t+\operatorname{SwiGLU}_{o,t}(R(v_t))\right).
+Q_t &= \mathrm{reshape}_{3\times256}
+       \left(R\left(S_t+\mathrm{SwiGLU}_{q,t}(R(S_t))\right)\right),\\
+v_t &= W_{\mathrm{merge},t}\,\mathrm{flatten}
+       \left(Q_t+\mathrm{DiffAttn}_t(Q_t,M)\right),\\
+\mathrm{logits}_t
+    &= W_{\mathrm{LM}}R\left(v_t+\mathrm{SwiGLU}_{o,t}(R(v_t))\right).
 \end{aligned}
 ```
 
