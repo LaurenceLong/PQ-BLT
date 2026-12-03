@@ -40,6 +40,87 @@ Repository: [LaurenceLong/PQ-BLT](https://github.com/LaurenceLong/PQ-BLT).
 See [architecture](docs/architecture.md), [training](docs/training.md),
 [inference](docs/inference.md) and [evaluation](docs/evaluation.md).
 
+## Core formulas
+
+Here $R$ is the gain-free RMS normalization used inside the Decoder,
+$U(x)=x/\sqrt{\operatorname{mean}(x^2)+10^{-6}}$ is unit-RMS latent normalization,
+and $E(b)\in\mathbb{R}^{48}$ is the shared byte embedding.
+
+### Segmenter
+
+For a block starting at byte $s$, score each candidate length $L$ from 1
+to 16 within the document. Its last byte is $e=s+L-1$. The four-layer
+causal GDN provides a 256-dimensional state $h_e$ after byte $e$.
+The endpoint feature $f_e$ concatenates $R(h_e)$ and the latest 16
+next-byte entropy values in bits. The boundary head receives these
+features with gradients stopped.
+
+```math
+\begin{aligned}
+u_e &= B f_e \in \mathbb{R}^{64},\\
+C_s(L) &= w^\top\!\left[f_e+\operatorname{SiLU}(W_g u_e+b_g)\odot W_v u_e\right]
+         + \frac{q_{s-1}^{\top} k_e}{\sqrt{64}},\\
+S_s(L) &= C_s(L)+\beta\,\rho_s(L).
+\end{aligned}
+```
+
+$q_{s-1}$ and $k_e$ are learned 64-dimensional projections of the normalized
+GDN states. The query is zero at a document start. The BPE guide
+$\rho_s$ linearly interpolates between the anchors $(L_k,1/k)$, where
+$L_k$ is the distance to the $k$-th BPE end from $s$. Before the first
+anchor, the reward rises from zero at length 1 to one at that anchor.
+If the first anchor is at length 1, its reward is one there. A BPE anchor
+beyond the 16-byte cap still sets the slope inside the candidate window.
+Training samples $\operatorname{softmax}(S_s/4)$. Validation and prompt
+segmentation take the argmax. The default rate controller starts
+$\beta$ at 60 and targets 0.21 Main positions per payload byte.
+
+### Wenc and Wpred
+
+For completed block $j$, concatenate its ordered byte embeddings and
+pad with zero vectors to 16 slots. This gives $x_j\in\mathbb{R}^{768}$.
+
+```math
+\begin{aligned}
+z_j &= W_{\mathrm{enc}}(x_j)
+     = x_j+W_o\!\left[\operatorname{SiLU}(W_a x_j)\odot W_b x_j\right],\\
+\hat z_{j+1} &= W_{\mathrm{pred}}\,\operatorname{Main}(z_{\le j})_j .
+\end{aligned}
+```
+
+$W_{\mathrm{pred}}$ is a learned, identity-initialized $768\times768$ map.
+Training aligns $U(\hat z_{j+1})$ to the detached $U(z_{j+1})$ with
+byte-weighted MSE on complete ordinary blocks. The Decoder receives the
+predicted latent and the previous completed latent.
+
+### Progressive Decoder
+
+Let $P=U(\hat z_{j+1})$. At byte stage $t$ (from 0 to 15), the Decoder
+combines the $t$ known byte embeddings in the current block with the
+remaining suffix of $P$. A separate memory $M$ stays fixed across the
+block. It holds three 256-dimensional slots from $U(z_j)$ and three
+from $R(P)$.
+
+```math
+\begin{aligned}
+S_t &= [E(b_0);\ldots;E(b_{t-1});P_{48t:}] \in \mathbb{R}^{768},\\
+Q_t &= \operatorname{reshape}_{3\times256}
+       \!\left(R\!\left(S_t+\operatorname{SwiGLU}_{q,t}(R(S_t))\right)\right),\\
+v_t &= W_{\mathrm{merge},t}\operatorname{flatten}
+       \!\left(Q_t+\operatorname{DiffAttn}_t(Q_t,M)\right),\\
+\operatorname{logits}_t
+    &= W_{\mathrm{LM}}R\!\left(v_t+\operatorname{SwiGLU}_{o,t}(R(v_t))\right).
+\end{aligned}
+```
+
+Each stage has its own projections. Differential attention subtracts a
+sigmoid-gated second attention read within each adjacent query-head pair.
+The LM head is shared across stages. The first stage masks EOB, and later
+stages mask native control symbols. EOB ends a short block, and a block
+with sixteen payload bytes closes at the cap. See the
+[architecture document](docs/architecture.md) for attention details,
+the complete loss and gradient paths.
+
 ## Component ablations and research priorities
 
 The counts below cover the reviewed ablation rounds summarized here. Each
